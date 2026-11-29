@@ -125,7 +125,8 @@ class MainActivity : Activity() {
 
     private fun installed(b: Bench): Long? = b.appId?.let { id -> runCatching { packageManager.getPackageInfo(id, 0).longVersionCode }.getOrNull() }
 
-    private fun shown() = benches.filter { !it.retired || Prefs.showRetired(this) }
+    // Retired apps are never shown or named in the app (29 Nov 2026)
+    private fun shown() = benches.filter { !it.retired }
 
     // ---- Drawing -----------------------------------------------------------------------------
 
@@ -404,7 +405,6 @@ class MainActivity : Activity() {
             row(Row(this@MainActivity, "Refresh", if (loadedAt > 0) "Read ${ago(loadedAt)}" else null, endValue("›", Kit.CHAMPAGNE)) { loadedAt = 0; load() })
             row(Row(this@MainActivity, "GitHub token", if (Token.get(this@MainActivity) != null) "Saved, kept encrypted on the phone" else "Optional: raises the hourly limit, and lets ticks be saved to the repos",
                 endValue(if (Token.get(this@MainActivity) != null) "Change  ›" else "Add  ›", Kit.CHAMPAGNE)) { editToken() })
-            row(Row(this@MainActivity, "Show retired apps", "Ferro, Giano, Curva, Ribalta, Finestra and Trafila", Toggle(this@MainActivity, Prefs.showRetired(this@MainActivity)) { Prefs.setShowRetired(this@MainActivity, it); render() }))
         })
         screen.order.at("Doctrine", Tier.NOTES)
         screen.add(doctrineCard(NOTES), px(24))
@@ -473,8 +473,6 @@ object Read {
 
 object Prefs {
     private fun of(c: android.content.Context) = c.getSharedPreferences("officina", android.content.Context.MODE_PRIVATE)
-    fun showRetired(c: android.content.Context) = of(c).getBoolean("show_retired", false)
-    fun setShowRetired(c: android.content.Context, v: Boolean) = of(c).edit().putBoolean("show_retired", v).apply()
     fun seen(c: android.content.Context, repo: String) = of(c).getLong("seen:$repo", -1L)
     fun setSeen(c: android.content.Context, repo: String, id: Long) = of(c).edit().putLong("seen:$repo", id).apply()
 }
