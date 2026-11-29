@@ -25,6 +25,7 @@ import com.cerniera.kit.Row
 import com.cerniera.kit.Screen
 import com.cerniera.kit.Sheet
 import com.cerniera.kit.Toggle
+import com.cerniera.kit.Tier
 import com.cerniera.kit.doctrineCard
 import com.cerniera.kit.endValue
 import com.cerniera.kit.eyebrow
@@ -142,6 +143,13 @@ class MainActivity : Activity() {
             error != null -> "Offline"
             else -> "${shown().size} apps"
         }, if (limited || error != null) Kit.WARN else Kit.MUTED)
+        // Access first, as in every Cerniera app (29 Nov 2026): only while installs are not yet allowed
+        if (!packageManager.canRequestPackageInstalls()) {
+            screen.section("Access", Tier.ACCESS)
+            screen.add(Card(this).apply {
+                row(Row(this@MainActivity, "Allow installs", "Android asks once before Officina may install apps", endValue("Open  ›", Kit.CHAMPAGNE)) { askInstalls() })
+            })
+        }
         val rack = rack()
         screen.add(rack)
         (error ?: if (GitHub.limited) "GitHub's hourly limit is spent, so this is the list as last read. It resets at " +
@@ -391,14 +399,14 @@ class MainActivity : Activity() {
     // ---- The workshop's own settings, at the foot ---------------------------------------------
 
     private fun workshop(screen: Screen) {
-        screen.section("Workshop")
+        screen.section("Workshop", Tier.APP)
         screen.add(Card(this).apply {
             row(Row(this@MainActivity, "Refresh", if (loadedAt > 0) "Read ${ago(loadedAt)}" else null, endValue("›", Kit.CHAMPAGNE)) { loadedAt = 0; load() })
-            if (!packageManager.canRequestPackageInstalls()) row(Row(this@MainActivity, "Allow installs", "Android asks once before Officina may install apps", endValue("Open  ›", Kit.CHAMPAGNE)) { askInstalls() })
             row(Row(this@MainActivity, "GitHub token", if (Token.get(this@MainActivity) != null) "Saved, kept encrypted on the phone" else "Optional: raises the hourly limit, and lets ticks be saved to the repos",
                 endValue(if (Token.get(this@MainActivity) != null) "Change  ›" else "Add  ›", Kit.CHAMPAGNE)) { editToken() })
             row(Row(this@MainActivity, "Show retired apps", "Ferro, Giano, Curva, Ribalta, Finestra and Trafila", Toggle(this@MainActivity, Prefs.showRetired(this@MainActivity)) { Prefs.setShowRetired(this@MainActivity, it); render() }))
         })
+        screen.order.at("Doctrine", Tier.NOTES)
         screen.add(doctrineCard(NOTES), px(24))
         screen.add(text("Version " + runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault("?"), 12f, Kit.MUTED).apply { setPadding(px(4), px(16), 0, px(24)) })
     }
