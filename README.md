@@ -17,6 +17,8 @@
 
   Tick items as you see them. **Share the report** sends plain words (paste them into a chat). With a token, **Save ticks to GitHub** writes them back into the file on main.
 
+- **Walked on the Fold.** When Collaudo walks an app on the phone, the app's bench shows the build walked and how each shape fared, and the checklist lines under a heading containing "Shapes" that name only shapes the walk found clean are ticked (marked "Ticked by Collaudo"; untick any by hand). Only the build that was walked is ticked, once per walk. Collaudo's broadcast is kept only when Android says it came from Collaudo (Android 14+).
+
 ## GitHub
 
 Read through the REST API, with every answer kept and asked for again conditionally, so unchanged answers don't count against the hourly limit (60 an hour without a token, 5,000 with one). A token is optional: a fine-grained token for cerniera-studio with read access to Actions and Contents (and write to Contents to save ticks). It is encrypted with a key held in Android's keystore. Indagine is private and stays out.

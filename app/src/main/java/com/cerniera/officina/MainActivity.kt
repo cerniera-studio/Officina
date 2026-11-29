@@ -245,6 +245,15 @@ class MainActivity : Activity() {
             }, "${run.name} on ${run.branch}, ${ago(run.created)}", endValue("Open  ›", Kit.CHAMPAGNE)) { view(run.url) })
         }
         if (have != null) builds.row(Row(this, "On the phone", "Build $have"))
+        // The last walk Collaudo made of this app on the real Fold
+        val walked = Collaudo.last(this, b.appId)
+        if (walked != null) {
+            val sub = "Build ${walked.version}, ${ago(walked.at)}: " + Collaudo.words(walked) + if (have != null && walked.version != have) "\nAn older build than the phone's" else ""
+            val open = packageManager.getLaunchIntentForPackage(Collaudo.PKG)
+            builds.row(Row(this, "Walked on the Fold", sub, if (open != null) endValue("Collaudo  ›", Kit.CHAMPAGNE) else null) {
+                open?.let { runCatching { startActivity(it) } }
+            })
+        }
         into.addView(builds)
         b.newest?.body?.takeIf { it.isNotBlank() }?.let { notes ->
             into.addView(Fold(this, "Release notes", b.newest!!.name).apply { body.addView(text(notes.trim(), 13.5f, Kit.MUTED)) },
@@ -258,13 +267,16 @@ class MainActivity : Activity() {
             into.addView(text("No FOLD_CHECKS.md in this repo yet.", 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), 0) })
         } else {
             val items = Checks.parse(file.text)
+            // Collaudo ticks the Shapes lines its last walk of this build found clean
+            Collaudo.apply(this, b.repo, have, items, walked)
             items.groupBy { it.section }.forEach { (section, list) ->
                 if (section.isNotBlank()) into.addView(text(section, 14f, Kit.MUTED, 450).apply { setPadding(px(4), px(10), 0, px(6)) })
                 val card = Card(this)
                 list.forEach { ch ->
                     val toggle = Toggle(this, Checks.ticked(this, b.repo, ch)) { on -> Checks.tick(this, b.repo, ch, on) }
                     if (ch.doneInFile) toggle.isEnabled = false
-                    card.row(Row(this, ch.text, if (ch.doneInFile) "Ticked in the repo" else null, toggle).apply { if (ch.doneInFile) alpha = 0.55f })
+                    val by = Collaudo.tickedBy(this, b.repo, ch)?.takeIf { Checks.ticked(this, b.repo, ch) }
+                    card.row(Row(this, ch.text, when { ch.doneInFile -> "Ticked in the repo"; by != null -> "Ticked by Collaudo, build $by"; else -> null }, toggle).apply { if (ch.doneInFile) alpha = 0.55f })
                 }
                 into.addView(card)
             }
@@ -428,6 +440,7 @@ class MainActivity : Activity() {
             "Concentrato" to "While a build installs, everything else steps back to almost nothing: the app's name and one line of progress.",
             "The Giulietta principle" to "Release notes, the checklist and the emulator's pictures stay inside each app's bench until you open it. Install appears only where there is something newer than the phone has.",
             "Still to see on the Fold" to "Each repo can keep a FOLD_CHECKS.md: \"## Heading\" lines and \"- [ ] item\" lines. Tick items as you see them on the phone; share the report, or, with a token, save the ticks back to the file.",
+            "Collaudo" to "When Collaudo walks an app on the Fold, its bench says how each shape fared, and the lines under a Shapes heading that name only shapes the walk found clean are ticked for you (untick any by hand). Only the build that was walked is ticked.",
         )
     }
 }
