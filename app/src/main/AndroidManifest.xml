@@ -8,6 +8,8 @@
     <!-- To tell which build of each app is on the phone: apps with a launcher icon are visible
          (every Cerniera app has one); package names come from each repo's build file -->
     <queries>
+        <!-- Collaudo, to open it from a bench -->
+        <package android:name="com.cerniera.collaudo" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -33,5 +35,13 @@
         </activity>
 
         <receiver android:name=".Installed" android:exported="false" />
+
+        <!-- Collaudo's walks: exported so Collaudo can reach it; each broadcast is kept only if
+             Android says it came from com.cerniera.collaudo (CollaudoResult) -->
+        <receiver android:name=".CollaudoResult" android:exported="true">
+            <intent-filter>
+                <action android:name="com.cerniera.officina.COLLAUDO" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
