@@ -194,14 +194,18 @@ class MainActivity : Activity() {
             val seen = Prefs.seen(this, b.repo) == newest.id
             val end = endValue(when { have == null -> "Install  ›"; ready -> "Update  ›"; else -> "Installed" }, if (ready) Kit.CHAMPAGNE else Kit.MUTED)
             if (ready) end.setOnClickListener { install(b, newest) }
+            // Where each build came from, said every time (29 Nov 2026): a branch build can look
+            // finished on the phone while main never got it, so branch builds are flagged in amber
+            val onPhone = b.releases.firstOrNull { it.number == have }
             val sub = buildString {
-                append("Build ${newest.number ?: newest.tag}")
-                newest.branch?.let { append(" · $it") }
-                append(" · ${ago(newest.published)}")
-                if (have != null && ready) append("\nOn the phone: build $have")
+                append("Build ${newest.number ?: newest.tag} · ${origin(newest)} · ${ago(newest.published)}")
+                if (newest.prerelease) b.onMain?.let { append("\nOn main: build ${it.number ?: it.tag}") }
+                if (have != null && (ready || onPhone?.prerelease == true))
+                    append("\nOn the phone: build $have" + (onPhone?.takeIf { it.prerelease }?.let { ", ${origin(it)}" } ?: ""))
                 checksLeft(b)?.let { if (it > 0) append("\n$it still to see on the Fold") }
             }
             val r = Row(this, b.title, sub, end) { choose(b) }
+            r.subView.text = flagBranches(sub)
             card.row(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -215,6 +219,19 @@ class MainActivity : Activity() {
             })
         }
         return card
+    }
+
+    /** Where a build came from: "main", or the branch it is still on (29 Nov 2026). */
+    private fun origin(rel: Release): String =
+        if (!rel.prerelease) "main" else "branch ${rel.branch ?: "build"}, not on main"
+
+    /** The same words, with every "branch …, not on main" in amber so it can't be missed. */
+    private fun flagBranches(s: String): CharSequence {
+        val out = android.text.SpannableString(s)
+        Regex("[Bb]ranch [^,\\n]+, not on main").findAll(s).forEach { m ->
+            out.setSpan(android.text.style.ForegroundColorSpan(Kit.WARN), m.range.first, m.range.last + 1, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return out
     }
 
     private fun lamp(r: Run?): Int = when {
@@ -243,8 +260,8 @@ class MainActivity : Activity() {
             val n = rel.number
             val canInstall = n != null && (have == null || n > have)
             val end = endValue(when { n != null && have == n -> "Installed"; canInstall -> "Install  ›"; else -> "Older" }, if (canInstall) Kit.CHAMPAGNE else Kit.MUTED)
-            builds.row(Row(this, "Build ${n ?: rel.tag}" + (rel.branch?.let { " · $it" } ?: if (!rel.prerelease) " · main" else ""),
-                (if (rel.prerelease) "Branch build, " else "Release, ") + ago(rel.published), end) { if (canInstall) install(b, rel) })
+            val sub = origin(rel).replaceFirstChar { it.uppercase() } + ", " + ago(rel.published)
+            builds.row(Row(this, "Build ${n ?: rel.tag}", sub, end) { if (canInstall) install(b, rel) }.apply { subView.text = flagBranches(sub) })
         }
         b.run?.let { run ->
             builds.row(Row(this, "Last run: " + when {
@@ -253,7 +270,10 @@ class MainActivity : Activity() {
                 else -> run.conclusion ?: run.status
             }, "${run.name} on ${run.branch}, ${ago(run.created)}", endValue("Open  ›", Kit.CHAMPAGNE)) { view(run.url) })
         }
-        if (have != null) builds.row(Row(this, "On the phone", "Build $have"))
+        if (have != null) {
+            val sub = "Build $have" + (b.releases.firstOrNull { it.number == have }?.takeIf { it.prerelease }?.let { ", ${origin(it)}" } ?: "")
+            builds.row(Row(this, "On the phone", sub).apply { subView.text = flagBranches(sub) })
+        }
         // The last walk Collaudo made of this app on the real Fold
         val walked = Collaudo.last(this, b.appId)
         if (walked != null) {
@@ -445,6 +465,7 @@ class MainActivity : Activity() {
 
         val NOTES = listOf(
             "Membrane" to "The apps stand in one rack. The newest build comes forward to the top and the rest settle back beneath it; a build you haven't looked at carries a champagne dot.",
+            "Main or branch" to "Every build says where it came from. \"main\" is the real app. A build still on a branch says so in amber, with main's newest build beneath it, so a change that only looks finished on the phone can't pass for one that is.",
             "Concentrato" to "While a build installs, everything else steps back to almost nothing: the app's name and one line of progress.",
             "The Giulietta principle" to "Release notes, the checklist and the emulator's pictures stay inside each app's bench until you open it. Install appears only where there is something newer than the phone has.",
             "Still to see on the Fold" to "Each repo can keep a FOLD_CHECKS.md: \"## Heading\" lines and \"- [ ] item\" lines. Tick items as you see them on the phone; share the report, or, with a token, save the ticks back to the file.",
