@@ -26,7 +26,6 @@ import com.cerniera.kit.Screen
 import com.cerniera.kit.Sheet
 import com.cerniera.kit.Toggle
 import com.cerniera.kit.Tier
-import com.cerniera.kit.doctrineCard
 import com.cerniera.kit.endValue
 import com.cerniera.kit.eyebrow
 import com.cerniera.kit.field
@@ -144,6 +143,9 @@ class MainActivity : Activity() {
             error != null -> "Offline"
             else -> "${shown().size} apps"
         }, if (limited || error != null) Kit.WARN else Kit.MUTED)
+        // How it works (30 Nov 2026): folded, under the name. It used to sit at the foot inside the
+        // doctrine card; the doctrine itself now lives on the studio's site only.
+        screen.add(howItWorks("The rack, main or branch, and the checks", NOTES), px(18))
         // Access first, as in every Cerniera app (29 Nov 2026): only while installs are not yet allowed
         if (!packageManager.canRequestPackageInstalls()) {
             screen.section("Access", Tier.ACCESS)
@@ -426,8 +428,6 @@ class MainActivity : Activity() {
             row(Row(this@MainActivity, "GitHub token", if (Token.get(this@MainActivity) != null) "Saved, kept encrypted on the phone" else "Optional: raises the hourly limit, and lets ticks be saved to the repos",
                 endValue(if (Token.get(this@MainActivity) != null) "Change  ›" else "Add  ›", Kit.CHAMPAGNE)) { editToken() })
         })
-        screen.order.at("Doctrine", Tier.NOTES)
-        screen.add(doctrineCard(NOTES), px(24))
         screen.add(text("Version " + runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault("?"), 12f, Kit.MUTED).apply { setPadding(px(4), px(16), 0, px(24)) })
     }
 
@@ -464,10 +464,10 @@ class MainActivity : Activity() {
         fun title(repo: String) = repo.split('-').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
 
         val NOTES = listOf(
-            "Membrane" to "The apps stand in one rack. The newest build comes forward to the top and the rest settle back beneath it; a build you haven't looked at carries a champagne dot.",
+            "The rack" to "The apps stand in one rack. The newest build comes forward to the top and the rest settle back beneath it; a build you haven't looked at carries a champagne dot.",
             "Main or branch" to "Every build says where it came from. \"main\" is the real app. A build still on a branch says so in amber, with main's newest build beneath it, so a change that only looks finished on the phone can't pass for one that is.",
-            "Concentrato" to "While a build installs, everything else steps back to almost nothing: the app's name and one line of progress.",
-            "The Giulietta principle" to "Release notes, the checklist and the emulator's pictures stay inside each app's bench until you open it. Install appears only where there is something newer than the phone has.",
+            "While it installs" to "While a build installs, everything else steps back to almost nothing: the app's name and one line of progress.",
+            "Inside each bench" to "Release notes, the checklist and the emulator's pictures stay inside each app's bench until you open it. Install appears only where there is something newer than the phone has.",
             "Still to see on the Fold" to "Each repo can keep a FOLD_CHECKS.md: \"## Heading\" lines and \"- [ ] item\" lines. Tick items as you see them on the phone; share the report, or, with a token, save the ticks back to the file.",
             "Collaudo" to "When Collaudo walks an app on the Fold, its bench says how each shape fared, and the lines under a Shapes heading that name only shapes the walk found clean are ticked for you (untick any by hand). Only the build that was walked is ticked.",
         )
@@ -497,3 +497,13 @@ object Prefs {
     fun seen(c: android.content.Context, repo: String) = of(c).getLong("seen:$repo", -1L)
     fun setSeen(c: android.content.Context, repo: String, id: Long) = of(c).edit().putLong("seen:$repo", id).apply()
 }
+
+/** How it works (30 Nov 2026): a folded card of plain notes, near the top of the page. */
+fun android.content.Context.howItWorks(sub: String, notes: List<Pair<String, String>>): android.view.View =
+    com.cerniera.kit.Fold(this, "How it works", sub).apply {
+        val ctx = this@howItWorks
+        notes.forEachIndexed { i, (name, words) ->
+            body.addView(ctx.text(name, 15f, Kit.INK, 500), android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.px(if (i == 0) 2 else 14) })
+            body.addView(ctx.text(words, 13.5f, Kit.MUTED, 400), android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.px(3) })
+        }
+    }
