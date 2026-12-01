@@ -126,6 +126,23 @@ object GitHub {
         return ChecksFile(text, o.optString("sha"))
     }
 
+    /**
+     * Open pull requests, as "#12 branch-name". Asked only with a token saved: without one the hourly
+     * limit is 60, and the rack already spends most of it. Branch builds still show work in progress.
+     */
+    fun pulls(c: Context, repo: String): List<String> {
+        if (Token.get(c) == null) return emptyList()
+        val a = JSONArray(get(c, "/repos/$ORG/$repo/pulls?state=open&per_page=10") ?: "[]")
+        return (0 until a.length()).map { a.getJSONObject(it) }
+            .map { "#" + it.optInt("number") + " " + (it.optJSONObject("head")?.optString("ref") ?: "") }
+    }
+
+    /** The holding basket: BASKET.md in Officina's own repo, read on every refresh (an unchanged file costs nothing). */
+    fun basket(c: Context): List<Idea> {
+        val o = JSONObject(get(c, "/repos/$ORG/officina/contents/BASKET.md") ?: return emptyList())
+        return Stages.basket(String(android.util.Base64.decode(o.optString("content"), android.util.Base64.DEFAULT)))
+    }
+
     /** The app's package name, read once from its build file and kept. */
     fun appId(c: Context, repo: String): String? {
         val prefs = c.getSharedPreferences("officina", Context.MODE_PRIVATE)

@@ -55,4 +55,6 @@ android {
 
 dependencies {
     implementation(project(":kit"))
+    // The Workshop's rules run on the JVM: gradle :app:testDebugUnitTest
+    testImplementation("junit:junit:4.13.2")
 }

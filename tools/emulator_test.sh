@@ -11,6 +11,11 @@ adb shell am start -n $PKG/.MainActivity
 sleep 20; shot rack
 adb shell input swipe 540 1900 540 700 300; sleep 1; shot rack-lower
 adb shell input swipe 540 700 540 1900 300; sleep 1
+# The Workshop: open the first stage that has apps in it, then its first app's bench
+for st in "Building" "Polish" "Shipped"; do tap_text "$st"; sleep 3; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  if adb shell cat /sdcard/ui.xml | grep -q "Being built or reworked\|Built; refining on the Fold\|Merged and living on the Fold"; then shot "workshop-$st"; adb shell input keyevent KEYCODE_BACK; sleep 2; break; fi; done
+tap_text "Holding basket"; sleep 3; shot workshop-basket; adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input swipe 540 1700 540 900 300; sleep 1   # the rack now stands below the Workshop
 tap_text "Sveglia"; sleep 8; shot bench-sveglia
 adb shell input swipe 540 1900 540 700 300; sleep 3; shot bench-sveglia-lower
 adb shell input keyevent KEYCODE_BACK; sleep 1

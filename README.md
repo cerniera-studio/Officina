@@ -4,6 +4,8 @@
 
 ## What it does
 
+- **The Workshop.** Where every app stands, worked out rather than kept by hand: **Building** while its newest build is on a branch or a pull request is open (pull requests are read only with a token), **Polish** once it is on main with lines still to see on the Fold, **Shipped** when nothing is left to see. The **Holding basket** is the undecided ideas in [`BASKET.md`](BASKET.md). Tap a stage for each app and the reason it is there; tap an app for its bench. Retired apps have no stage and are never shown. Rules in `Stages.kt`, tested by `StagesTest`.
+- **The Bottega board** (github.com/orgs/cerniera-studio/projects/4) is moved by the same rules: `tools/bottega.py`, run every two hours by the *Bottega board* workflow, gives each app one draft card named after it and sets its Status; basket ideas get cards in Holding basket; retired apps go to Retired. Issue cards are left to GitHub's own board workflows. It needs the `BOTTEGA_TOKEN` secret (a token that can write the org's Projects); without it the workflow only notes that it skipped. Run it by hand with *dry run* on to see what it would change. The board's FOLD_CHECKS count is the repo's file, so ticks not yet saved from the phone still count there.
 - **The rack.** Every public app repo in cerniera-studio that publishes an APK, newest build first. Each carries the lamp of its last workflow run (green passed, amber running, rosso failed), the newest build and where it came from ("main", or "branch …, not on main" in amber with main's newest build beneath it), what the phone has, and how many checks are still to see. A build you haven't opened carries a champagne dot. Retired apps and archived repos are left off the rack altogether.
 - **Install.** Fetches the release's APK and hands it to Android's PackageInstaller. Android asks once before Officina may install apps; after that, updates to apps Officina installed itself go through without a prompt where Android allows it. The first update of each app installed some other way still asks. Every build of an app is signed with its repo's own key, so installs are updates and keep settings.
 - **The bench.** Each app's builds (newest, and latest on main if different), the last run, release notes, the checklist, and the emulator's screenshots from the newest build.
@@ -21,7 +23,7 @@
 
 ## GitHub
 
-Read through the REST API, with every answer kept and asked for again conditionally, so unchanged answers don't count against the hourly limit (60 an hour without a token, 5,000 with one). A token is optional: a fine-grained token for cerniera-studio with read access to Actions and Contents (and write to Contents to save ticks). It is encrypted with a key held in Android's keystore. Indagine is private and stays out.
+Read through the REST API, with every answer kept and asked for again conditionally, so unchanged answers don't count against the hourly limit (60 an hour without a token, 5,000 with one). A token is optional: a fine-grained token for cerniera-studio with read access to Actions, Contents and Pull requests (and write to Contents to save ticks). It lives in Settings at the foot of the page; tap the pill at the top to read the studio again. It is encrypted with a key held in Android's keystore. Indagine is private and stays out.
 
 ## Get the APK
 

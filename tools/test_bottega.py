@@ -1,0 +1,41 @@
+"""The board sync's rules, on the same cases as StagesTest.kt. Run: python3 tools/test_bottega.py"""
+import os, sys, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bottega import place, basket, retired, unticked, title
+
+
+class Rules(unittest.TestCase):
+    def test_branch_build_is_building(self):
+        self.assertEqual(place("claude-md", 46, 45, [], 0), ("Building", "Build 46 on branch claude-md, not on main"))
+
+    def test_no_main_build_is_building(self):
+        self.assertEqual(place(None, 3, None, [], None)[0], "Building")
+
+    def test_open_pull_is_building(self):
+        self.assertEqual(place(None, 75, 75, ["#8 tape"], 0), ("Building", "Open: #8 tape"))
+
+    def test_checks_left_is_polish(self):
+        self.assertEqual(place(None, 38, 38, [], 13), ("Polish", "Build 38 on main · 13 still to see on the Fold"))
+
+    def test_nothing_left_is_shipped(self):
+        self.assertEqual(place(None, 153, 153, [], 0)[0], "Shipped")
+        self.assertEqual(place(None, 153, 153, [], None)[1], "Build 153 on main")
+
+    def test_basket_lines(self):
+        text = "# Holding basket\n\n- **Not this**: above the heading\n\n## In the basket\n\n- **Faro**: a lamp\n- **Stemma** icons\n* **Vaglio** — a sieve\n\n## Left\n- **Coda**: gone\n"
+        self.assertEqual(basket(text), [("Faro", "a lamp"), ("Stemma", "icons"), ("Vaglio", "a sieve")])
+
+    def test_repo_basket_reads(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.assertGreater(len(basket(open(os.path.join(root, "BASKET.md")).read())), 0)
+
+    def test_retired_comes_from_officina(self):
+        self.assertIn("trafila", retired())
+
+    def test_unticked_and_title(self):
+        self.assertEqual(unticked("## A\n- [ ] one\n- [x] two\n  - [ ] three\n"), 2)
+        self.assertEqual(title("fold-widgets"), "Fold Widgets")
+
+
+if __name__ == "__main__":
+    unittest.main()

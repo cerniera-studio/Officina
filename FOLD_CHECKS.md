@@ -7,6 +7,13 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [ ] Every Cerniera app appears, newest build first, with its run lamp
 - [ ] "On the phone" shows the build actually installed for each app
 
+## The Workshop
+
+- [ ] The four stages each name the right apps (Cielo under Building while its newest build is on a branch)
+- [ ] Tapping a stage lists each app with its reason; tapping an app opens its bench
+- [ ] Holding basket lists the ideas in BASKET.md
+- [ ] Tapping the pill reads the studio again; Settings holds only the token, with "read … ago" by the version
+
 ## Installing
 
 - [ ] Allow installs: the Android page opens, and Install works after switching it on
