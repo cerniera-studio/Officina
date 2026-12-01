@@ -125,7 +125,7 @@ class MainActivity : Activity() {
     }
 
     private fun limitWords(at: Long) = "GitHub's hourly limit is reached until " +
-        java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) + . A token raises it (Settings, below)."
+        java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) + ". A token raises it (Settings, below)."
 
     private fun installed(b: Bench): Long? = b.appId?.let { id -> runCatching { packageManager.getPackageInfo(id, 0).longVersionCode }.getOrNull() }
 
