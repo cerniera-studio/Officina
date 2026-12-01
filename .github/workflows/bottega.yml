@@ -1,0 +1,36 @@
+name: Bottega board
+
+# Moves the cards on the Bottega board to match where each app stands (tools/bottega.py), by the
+# same rules as Officina's Workshop. Every two hours, whenever BASKET.md changes on main, or by hand.
+on:
+  schedule:
+    - cron: "23 */2 * * *"
+  push:
+    branches: [main]
+    paths: [BASKET.md, tools/bottega.py, .github/workflows/bottega.yml]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only say what would change"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bottega
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the rules
+        run: python3 tools/test_bottega.py
+      - name: Sync the board
+        env:
+          BOTTEGA_TOKEN: ${{ secrets.BOTTEGA_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '' }}
+        run: python3 tools/bottega.py

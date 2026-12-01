@@ -42,7 +42,8 @@ class OfficinaApp : Application() {
 }
 
 /** One app on the rack: its repo, its builds, its last run, its checklist and its package name. */
-data class Bench(val repo: String, val title: String, val appId: String?, val releases: List<Release>, val run: Run?, val checks: ChecksFile?, val retired: Boolean) {
+data class Bench(val repo: String, val title: String, val appId: String?, val releases: List<Release>, val run: Run?, val checks: ChecksFile?, val retired: Boolean,
+                 val pulls: List<String> = emptyList()) {
     val newest get() = releases.firstOrNull()
     val onMain get() = releases.firstOrNull { !it.prerelease }
 }
@@ -55,6 +56,7 @@ data class Bench(val repo: String, val title: String, val appId: String?, val re
 class MainActivity : Activity() {
     private val io = Executors.newFixedThreadPool(4)
     private var benches: List<Bench> = emptyList()
+    private var basket: List<Idea> = emptyList()
     private var error: String? = null
     private var loading = false
     private var loadedAt = 0L
@@ -91,7 +93,7 @@ class MainActivity : Activity() {
                 // One request lists every repo with its last push. Only apps pushed to since they were
                 // last read, or whose run was still going, are asked about again; the rest come from
                 // what was kept. A quiet refresh costs one request instead of thirty-odd.
-                GitHub.repos(this).filter { !it.archived && it.name !in NOT_APPS }.map { r ->
+                val rack = GitHub.repos(this).filter { !it.archived && it.name !in NOT_APPS }.map { r ->
                     io.submit<Bench?> {
                         val name = r.name
                         val fresh = Read.needed(this, name, r.pushed, known[name]?.run)
@@ -99,7 +101,8 @@ class MainActivity : Activity() {
                             val releases = GitHub.releases(this, name)
                             if (releases.isEmpty()) null
                             else Bench(name, title(name), GitHub.appId(this, name), releases, runCatching { GitHub.latestRun(this, name) }.getOrNull(),
-                                runCatching { GitHub.checks(this, name) }.getOrNull(), name.lowercase() in retired)
+                                runCatching { GitHub.checks(this, name) }.getOrNull(), name.lowercase() in retired,
+                                runCatching { GitHub.pulls(this, name) }.getOrDefault(emptyList()))
                         }
                         // One app failing to read keeps what was last known of it, never sinks the rest
                         runCatching {
@@ -109,10 +112,12 @@ class MainActivity : Activity() {
                         }.getOrElse { known[name] }
                     }
                 }.mapNotNull { it.get() }.sortedByDescending { it.newest?.published ?: 0L }
+                // The basket failing to read keeps the last one known, never sinks the rack
+                Pair(rack, runCatching { GitHub.basket(this) }.getOrDefault(basket))
             }
             runOnUiThread {
                 loading = false
-                result.onSuccess { benches = it; error = null; if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
+                result.onSuccess { (b, k) -> benches = b; basket = k; error = null; if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
                     .onFailure { e -> error = if (e is GitHub.Limited || e.cause is GitHub.Limited) limitWords((e as? GitHub.Limited ?: e.cause as GitHub.Limited).resetAt) else (e.message ?: "Couldn't reach GitHub") }
                 if (!isDestroyed) render()
             }
@@ -120,7 +125,7 @@ class MainActivity : Activity() {
     }
 
     private fun limitWords(at: Long) = "GitHub's hourly limit is reached until " +
-        java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) + ". A token raises it (below)."
+        java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) + . A token raises it (Settings, below)."
 
     private fun installed(b: Bench): Long? = b.appId?.let { id -> runCatching { packageManager.getPackageInfo(id, 0).longVersionCode }.getOrNull() }
 
@@ -143,6 +148,18 @@ class MainActivity : Activity() {
             error != null -> "Offline"
             else -> "${shown().size} apps"
         }, if (limited || error != null) Kit.WARN else Kit.MUTED)
+        // Tap the pill to read the studio again (1 Dec 2026): Refresh no longer needs a row of its own.
+        // Its touch area reaches 48 dp tall, though the pill itself stays small.
+        screen.status.apply {
+            contentDescription = "Read the studio again"
+            setOnClickListener { loadedAt = 0; load() }
+            post {
+                val r = android.graphics.Rect(); getHitRect(r)
+                val grow = ((px(48) - r.height()) / 2).coerceAtLeast(0) + px(2)
+                r.inset(-px(10), -grow)
+                (parent as? View)?.touchDelegate = android.view.TouchDelegate(r, this)
+            }
+        }
         // How it works (30 Nov 2026): folded, under the name. It used to sit at the foot inside the
         // doctrine card; the doctrine itself now lives on the studio's site only.
         screen.add(howItWorks("The rack, main or branch, and the checks", NOTES), px(18))
@@ -153,17 +170,22 @@ class MainActivity : Activity() {
                 row(Row(this@MainActivity, "Allow installs", "Android asks once before Officina may install apps", endValue("Open  ›", Kit.CHAMPAGNE)) { askInstalls() })
             })
         }
+        // The Workshop first: where every app stands. Then the rack, then the settings.
+        screen.section("Workshop", Tier.APP)
+        val stages = workshop()
+        screen.add(stages)
+        screen.section("The rack", Tier.APP)
         val rack = rack()
         screen.add(rack)
         (error ?: if (GitHub.limited) "GitHub's hourly limit is spent, so this is the list as last read. It resets at " +
-            java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(GitHub.limitedUntil)) + "; a token raises the limit (below)." else null)
+            java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(GitHub.limitedUntil)) + "; a token raises the limit (Settings, below)." else null)
             ?.let { screen.add(text(it, 13.5f, Kit.WARN).apply { setPadding(px(4), px(10), px(4), 0) }) }
-        workshop(screen)
+        settings(screen)
 
         val panes = Panes(this, screen)
         if (!wide()) {
             content.addView(screen.root)
-            panes.record(screen.root, mapOf("rack" to rack, "first-app" to rack.getChildAt(0)))
+            panes.record(screen.root, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "rack" to rack, "first-app" to rack.getChildAt(0)))
             return
         }
         // Wide: the rack, and beside it the chosen app's bench, each scrolling on its own
@@ -181,14 +203,14 @@ class MainActivity : Activity() {
         if (pick != null) bench(pick, bench) else bench.addView(text(if (loading) "Reading the studio…" else "Nothing to show yet.", 15f, Kit.MUTED))
         row.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(bench) }, LinearLayout.LayoutParams(0, -1, 1f))
         content.addView(row)
-        panes.record(row, mapOf("rack" to rack, "first-app" to rack.getChildAt(0), "bench" to bench))
+        panes.record(row, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "rack" to rack, "first-app" to rack.getChildAt(0), "bench" to bench))
     }
 
     /** The rack: one row per app, newest build first, each with the lamp of its last run. */
     private fun rack(): LinearLayout {
         val card = Card(this)
         val list = shown()
-        if (list.isEmpty()) card.row(Row(this, if (loading) "Reading the studio…" else "No builds found", if (loading) null else "Pull the latest with Refresh below"))
+        if (list.isEmpty()) card.row(Row(this, if (loading) "Reading the studio…" else "No builds found", if (loading) null else "Tap the pill at the top to read again"))
         list.forEach { b ->
             val newest = b.newest!!
             val have = installed(b)
@@ -419,16 +441,54 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---- The workshop's own settings, at the foot ---------------------------------------------
+    // ---- The Workshop: where every app stands (1 Dec 2026) -------------------------------------
 
-    private fun workshop(screen: Screen) {
-        screen.section("Workshop", Tier.APP)
+    private fun placed(b: Bench): Placed {
+        val newest = b.newest!!
+        return Stages.place(if (newest.prerelease) newest.branch ?: newest.tag else null, newest.number, b.onMain?.number, b.pulls, checksLeft(b))
+    }
+
+    /** One row per stage, the apps in it named beneath; a tap lists them with the reason for each. */
+    private fun workshop(): LinearLayout {
+        val card = Card(this)
+        val byStage = shown().groupBy { placed(it).stage }
+        Stage.values().forEach { st ->
+            val names = if (st == Stage.BASKET) basket.map { it.name } else byStage[st].orEmpty().map { it.title }
+            val sub = when {
+                names.isNotEmpty() -> names.joinToString(", ")
+                loading && benches.isEmpty() -> "Reading the studio…"
+                else -> "Nothing here"
+            }
+            card.row(if (names.isEmpty()) Row(this, st.title, sub)
+                else Row(this, st.title, sub, endValue("${names.size}  ›", Kit.CHAMPAGNE)) { stage(st, byStage[st].orEmpty()) })
+        }
+        return card
+    }
+
+    private fun stage(st: Stage, list: List<Bench>) {
+        sheet = Sheet.show(this, st.title, onClose = { sheet = null; render() }) { s ->
+            s.body.addView(text(st.line, 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(12)) })
+            val card = Card(this)
+            if (st == Stage.BASKET) {
+                basket.forEach { card.row(Row(this, it.name, it.line.ifBlank { null })) }
+            } else list.forEach { b ->
+                val why = placed(b).why
+                card.row(Row(this, b.title, why, endValue("›", Kit.CHAMPAGNE)) { s.dismiss(); choose(b) }.apply { subView.text = flagBranches(why) })
+            }
+            s.body.addView(card)
+        }
+    }
+
+    // ---- Settings, at the foot ---------------------------------------------------------------
+
+    private fun settings(screen: Screen) {
+        screen.section("Settings", Tier.TECHNICAL)
         screen.add(Card(this).apply {
-            row(Row(this@MainActivity, "Refresh", if (loadedAt > 0) "Read ${ago(loadedAt)}" else null, endValue("›", Kit.CHAMPAGNE)) { loadedAt = 0; load() })
-            row(Row(this@MainActivity, "GitHub token", if (Token.get(this@MainActivity) != null) "Saved, kept encrypted on the phone" else "Optional: raises the hourly limit, and lets ticks be saved to the repos",
+            row(Row(this@MainActivity, "GitHub token", if (Token.get(this@MainActivity) != null) "Saved, kept encrypted on the phone" else "Optional: raises the hourly limit, shows open pull requests, and lets ticks be saved to the repos",
                 endValue(if (Token.get(this@MainActivity) != null) "Change  ›" else "Add  ›", Kit.CHAMPAGNE)) { editToken() })
         })
-        screen.add(text("Version " + runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault("?"), 12f, Kit.MUTED).apply { setPadding(px(4), px(16), 0, px(24)) })
+        val read = if (loadedAt > 0) " · read ${ago(loadedAt)}" else ""
+        screen.add(text("Version " + runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault("?") + read, 12f, Kit.MUTED).apply { setPadding(px(4), px(16), 0, px(24)) })
     }
 
     private fun editToken() {
@@ -436,7 +496,7 @@ class MainActivity : Activity() {
         Sheet.show(this, "GitHub token", action = "Save" to { s ->
             Token.set(this, f.text.toString().ifBlank { null }); s.dismiss(); loadedAt = 0; load()
         }) { s ->
-            s.body.addView(text("A fine-grained token for cerniera-studio with read access to Actions and Contents, and write access to Contents if ticks are to be saved back. It is encrypted with a key held in Android's keystore. Leave empty and save to remove it.", 13.5f, Kit.MUTED).apply { setPadding(0, 0, 0, px(12)) })
+            s.body.addView(text("A fine-grained token for cerniera-studio with read access to Actions, Contents and Pull requests, and write access to Contents if ticks are to be saved back. It is encrypted with a key held in Android's keystore. Leave empty and save to remove it.", 13.5f, Kit.MUTED).apply { setPadding(0, 0, 0, px(12)) })
             s.body.addView(f)
         }
     }
@@ -464,6 +524,8 @@ class MainActivity : Activity() {
         fun title(repo: String) = repo.split('-').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
 
         val NOTES = listOf(
+            "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
+            "Reading again" to "Officina reads the studio when you open it, and again after two minutes away. Tap the pill at the top to read it now.",
             "The rack" to "The apps stand in one rack. The newest build comes forward to the top and the rest settle back beneath it; a build you haven't looked at carries a champagne dot.",
             "Main or branch" to "Every build says where it came from. \"main\" is the real app. A build still on a branch says so in amber, with main's newest build beneath it, so a change that only looks finished on the phone can't pass for one that is.",
             "While it installs" to "While a build installs, everything else steps back to almost nothing: the app's name and one line of progress.",
