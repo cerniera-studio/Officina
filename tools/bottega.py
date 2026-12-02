@@ -53,8 +53,17 @@ def basket(text):
     return [(m.group(1).strip(), m.group(2).strip()) for m in map(item.match, body) if m]
 
 
+def card_key(t):
+    """A card's name: its title up to the first colon or dash ("Faro: a lamp…" is Faro's card)."""
+    return re.split(r"\s*(?::|\s[—–-]\s)", t.strip(), maxsplit=1)[0].strip().lower()
+
+
+def read(path):
+    with open(path) as f: return f.read()
+
+
 def retired():
-    src = open(os.path.join(ROOT, "app/src/main/java/com/cerniera/officina/MainActivity.kt")).read()
+    src = read(os.path.join(ROOT, "app/src/main/java/com/cerniera/officina/MainActivity.kt"))
     m = re.search(r"val RETIRED = setOf\(([^)]*)\)", src)
     return {s.lower() for s in re.findall(r'"([^"]+)"', m.group(1))} if m else set()
 
@@ -100,8 +109,9 @@ def app_stage(repo):
     rels = [r for r in (rest(f"/repos/{ORG}/{repo}/releases?per_page=12") or [])
             if not r.get("draft") and any(a["name"].endswith(".apk") for a in r.get("assets", []))]
     if not rels: return None
-    rels.sort(key=lambda r: r.get("published_at") or "", reverse=True)
     num = lambda r: int(r["tag_name"].removeprefix("build-")) if r["tag_name"].removeprefix("build-").isdigit() else r["tag_name"]
+    # Newest means the highest build number: a branch build can finish publishing after a later main build
+    rels.sort(key=lambda r: (num(r) if isinstance(num(r), int) else -1, r.get("published_at") or ""), reverse=True)
     newest = rels[0]
     main = next((r for r in rels if not r.get("prerelease")), None)
     branch = None
@@ -172,7 +182,7 @@ def main():
             continue
         s = app_stage(r["name"])
         if s: want[title(r["name"])] = s
-    ideas = basket(open(os.path.join(ROOT, "BASKET.md")).read()) if os.path.exists(os.path.join(ROOT, "BASKET.md")) else []
+    ideas = basket(read(os.path.join(ROOT, "BASKET.md"))) if os.path.exists(os.path.join(ROOT, "BASKET.md")) else []
     for name, line in ideas:
         want.setdefault(name, ("Holding basket", line))
 
@@ -182,7 +192,7 @@ def main():
     for it in items:
         c = it.get("content") or {}
         if c.get("__typename") == "DraftIssue" and not it["isArchived"]:
-            cards.setdefault(c["title"].strip().lower(), it)
+            cards.setdefault(card_key(c["title"]), it)
 
     summary = []
     for name, (stage, why) in sorted(want.items(), key=lambda kv: (STAGES.index(kv[1][0]), kv[0])):

@@ -1,7 +1,7 @@
 """The board sync's rules, on the same cases as StagesTest.kt. Run: python3 tools/test_bottega.py"""
 import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bottega import place, basket, retired, unticked, title
+from bottega import place, basket, retired, unticked, title, card_key, read
 
 
 class Rules(unittest.TestCase):
@@ -27,7 +27,7 @@ class Rules(unittest.TestCase):
 
     def test_repo_basket_reads(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        self.assertGreater(len(basket(open(os.path.join(root, "BASKET.md")).read())), 0)
+        self.assertGreater(len(basket(read(os.path.join(root, "BASKET.md")))), 0)
 
     def test_retired_comes_from_officina(self):
         self.assertIn("trafila", retired())
@@ -35,6 +35,13 @@ class Rules(unittest.TestCase):
     def test_unticked_and_title(self):
         self.assertEqual(unticked("## A\n- [ ] one\n- [x] two\n  - [ ] three\n"), 2)
         self.assertEqual(title("fold-widgets"), "Fold Widgets")
+
+
+    def test_card_key(self):
+        self.assertEqual(card_key("Faro: a lamp between two phones"), "faro")
+        self.assertEqual(card_key("Fold Widgets"), "fold widgets")
+        self.assertEqual(card_key("Fold-motion — closing"), "fold-motion")
+        self.assertEqual(card_key("Stemma"), "stemma")
 
 
 if __name__ == "__main__":

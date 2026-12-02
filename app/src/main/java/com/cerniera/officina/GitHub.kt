@@ -109,7 +109,9 @@ object GitHub {
             Release(r.getLong("id"), r.getString("tag_name"), name, r.optBoolean("prerelease"), branch,
                 time(r.optString("published_at")), r.optString("body"),
                 files.firstOrNull { it.name.endsWith(".apk") }, files.filter { it.name.endsWith(".png") }, r.optString("html_url"))
-        }.filter { it.apk != null }.sortedByDescending { it.published }
+        // Newest means the highest build number (1 Dec 2026): a branch build can finish publishing after
+        // a later build on main, and must not then pass for the newest
+        }.filter { it.apk != null }.sortedWith(compareByDescending<Release> { it.number ?: -1L }.thenByDescending { it.published })
     }
 
     fun latestRun(c: Context, repo: String): Run? {
