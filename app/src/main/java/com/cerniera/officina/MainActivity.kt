@@ -57,6 +57,8 @@ class MainActivity : Activity() {
     private val io = Executors.newFixedThreadPool(4)
     private var benches: List<Bench> = emptyList()
     private var basket: List<Idea> = emptyList()
+    /** The studio's site, by repo name in lower case: what the public sees of each app. */
+    private var site: Map<String, SiteApp> = emptyMap()
     private var error: String? = null
     private var loading = false
     private var loadedAt = 0L
@@ -89,6 +91,8 @@ class MainActivity : Activity() {
         io.execute {
             val result = runCatching {
                 val retired = RETIRED
+                // The site is read alongside: GitHub Pages, so it costs nothing against the hourly limit
+                val onSite = io.submit<Map<String, SiteApp>> { Site.read(this) }
                 val known = benches.associateBy { it.repo }
                 // One request lists every repo with its last push. Only apps pushed to since they were
                 // last read, or whose run was still going, are asked about again; the rest come from
@@ -100,7 +104,7 @@ class MainActivity : Activity() {
                         val read = {
                             val releases = GitHub.releases(this, name)
                             if (releases.isEmpty()) null
-                            else Bench(name, title(name), GitHub.appId(this, name), releases, runCatching { GitHub.latestRun(this, name) }.getOrNull(),
+                            else Bench(name, title(name, site), GitHub.appId(this, name), releases, runCatching { GitHub.latestRun(this, name) }.getOrNull(),
                                 runCatching { GitHub.checks(this, name) }.getOrNull(), name.lowercase() in retired,
                                 runCatching { GitHub.pulls(this, name) }.getOrDefault(emptyList()))
                         }
@@ -113,11 +117,11 @@ class MainActivity : Activity() {
                     }
                 }.mapNotNull { it.get() }.sortedByDescending { it.newest?.published ?: 0L }
                 // The basket failing to read keeps the last one known, never sinks the rack
-                Pair(rack, runCatching { GitHub.basket(this) }.getOrDefault(basket))
+                Triple(rack, runCatching { GitHub.basket(this) }.getOrDefault(basket), runCatching { onSite.get() }.getOrDefault(site))
             }
             runOnUiThread {
                 loading = false
-                result.onSuccess { (b, k) -> benches = b; basket = k; error = null; if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
+                result.onSuccess { (b, k, w) -> site = w; benches = b.map { it.copy(title = title(it.repo, w)) }; basket = k; error = null; if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
                     .onFailure { e -> error = if (e is GitHub.Limited || e.cause is GitHub.Limited) limitWords((e as? GitHub.Limited ?: e.cause as GitHub.Limited).resetAt) else (e.message ?: "Couldn't reach GitHub") }
                 if (!isDestroyed) render()
             }
@@ -180,6 +184,13 @@ class MainActivity : Activity() {
         (error ?: if (GitHub.limited) "GitHub's hourly limit is spent, so this is the list as last read. It resets at " +
             java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(GitHub.limitedUntil)) + "; a token raises the limit (Settings, below)." else null)
             ?.let { screen.add(text(it, 13.5f, Kit.WARN).apply { setPadding(px(4), px(10), px(4), 0) }) }
+        // A retired app the site still offers to the public. Retired apps are never named in the app
+        // (29 Nov 2026), so this only counts them.
+        site.keys.count { it in RETIRED }.takeIf { it > 0 }?.let { n ->
+            screen.add(text((if (n == 1) "A retired app is" else "$n retired apps are") + " still on the site. Take " +
+                (if (n == 1) "it" else "them") + " out of content/apps.js in the site's repo.", 13.5f, Kit.WARN)
+                .apply { setPadding(px(4), px(10), px(4), 0) })
+        }
         settings(screen)
 
         val panes = Panes(this, screen)
@@ -222,6 +233,7 @@ class MainActivity : Activity() {
             // finished on the phone while main never got it, so branch builds are flagged in amber
             val onPhone = b.releases.firstOrNull { it.number == have }
             val sub = buildString {
+                site[b.repo.lowercase()]?.let { append(it.roleWord + " · ") }
                 append("Build ${newest.number ?: newest.tag} · ${origin(newest)} · ${ago(newest.published)}")
                 if (newest.prerelease) b.onMain?.let { append("\nOn main: build ${it.number ?: it.tag}") }
                 if (have != null && (ready || onPhone?.prerelease == true))
@@ -363,8 +375,30 @@ class MainActivity : Activity() {
             }
             into.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(strip) })
         }
+        siteCard(b, into)
         into.addView(Row(this, "Open on GitHub", "github.com/${GitHub.ORG}/${b.repo}", endValue("›", Kit.CHAMPAGNE)) { view("https://github.com/${GitHub.ORG}/${b.repo}") },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14) })
+    }
+
+    /** What the studio's site says of this app, and whether it is offering the build main has. */
+    private fun siteCard(b: Bench, into: LinearLayout) {
+        into.addView(eyebrow("On the site"))
+        val card = Card(this)
+        val s = site[b.repo.lowercase()]
+        if (s == null) {
+            card.row(Row(this, "Not on the site", if (site.isEmpty()) "The site couldn't be read yet" else "Add it to content/apps.js in the site's repo when it's ready for the public",
+                endValue("›", Kit.CHAMPAGNE)) { view(Site.SOURCE) })
+        } else {
+            val main = b.onMain?.number
+            val offered = when {
+                s.build == null -> "No build offered yet"
+                main != null && main > s.build -> "Offers build ${s.build}; main has $main. The site catches up within the hour"
+                else -> "Offers build ${s.build}, the newest on main"
+            }
+            val sub = listOf(s.kind, s.line, offered).filter { it.isNotBlank() }.joinToString("\n")
+            card.row(Row(this, s.roleWord, sub, endValue("Open  ›", Kit.CHAMPAGNE)) { view(s.page) })
+        }
+        into.addView(card)
     }
 
     private fun thumb(url: String): android.graphics.Bitmap? {
@@ -522,6 +556,8 @@ class MainActivity : Activity() {
         val RETIRED = setOf("ferro", "giano", "curva", "ribalta", "finestra", "trafila")
 
         fun title(repo: String) = repo.split('-').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+        /** The app's own name as the site gives it ("Fold Widgets"), else one made from the repo's. */
+        fun title(repo: String, site: Map<String, SiteApp>) = site[repo.lowercase()]?.name?.takeIf { it.isNotBlank() } ?: title(repo)
 
         val NOTES = listOf(
             "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
@@ -531,6 +567,7 @@ class MainActivity : Activity() {
             "While it installs" to "While a build installs, everything else steps back to almost nothing: the app's name and one line of progress.",
             "Inside each bench" to "Release notes, the checklist and the emulator's pictures stay inside each app's bench until you open it. Install appears only where there is something newer than the phone has.",
             "Still to see on the Fold" to "Each repo can keep a FOLD_CHECKS.md: \"## Heading\" lines and \"- [ ] item\" lines. Tick items as you see them on the phone; share the report, or, with a token, save the ticks back to the file.",
+            "The site" to "cerniera-studio.github.io is the studio's shop window. Its list of apps, with each one's role (cornerstone or complementary), is read here too: the rack names each app's role, and each bench says whether the site has it and which build the site is offering. The site reads the newest build on main every hour. To put an app on the site, or take one off, edit content/apps.js in the site's repo.",
             "Collaudo" to "When Collaudo walks an app on the Fold, its bench says how each shape fared, and the lines under a Shapes heading that name only shapes the walk found clean are ticked for you (untick any by hand). Only the build that was walked is ticked.",
         )
     }

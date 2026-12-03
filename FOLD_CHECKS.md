@@ -14,6 +14,12 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [ ] Holding basket lists the ideas in BASKET.md
 - [ ] Tapping the pill reads the studio again; Settings holds only the token, with "read … ago" by the version
 
+## The site
+
+- [ ] Each app on the site says Cornerstone or Complementary in its rack row, and the names match the site's ("Fold Widgets", "Fold Taskbar")
+- [ ] A bench's "On the site" says the role, the build the site offers, and Open goes to that app's page
+- [ ] An app not on the site (Collaudo, Dorso) says "Not on the site"
+
 ## Installing
 
 - [ ] Allow installs: the Android page opens, and Install works after switching it on
