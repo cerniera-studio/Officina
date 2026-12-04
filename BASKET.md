@@ -12,3 +12,6 @@ Write one idea per line under the heading, as `- **Name**: what it is`. When an 
 - **Gazzetta**: each new FCA final notice and OFSI penalty as a casebook of failed controls
 - **Stemma**: Cerniera's icon style for every app on the phone, in place of the current icon pack
 - **Diurno**: Sveglia's stand by day, the sun at its real height and the day's next things rising towards it
+- **Fino in fondo**: Collaudo scrolls every list to the end in each screen shape and checks each screenful, not just what shows at rest
+- **Lettore**: Dorso reads the piece aloud; folded, the jacket on the cover becomes the player; unfolded, the page follows the voice
+- **Albo**: the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags
