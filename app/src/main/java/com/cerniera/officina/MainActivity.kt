@@ -350,7 +350,7 @@ class MainActivity : Activity() {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, Checks.report(this, b.title, build, b.repo, items)), "Share the report"))
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14) })
-            if (Token.get(this) != null) into.addView(primary("Save ticks to GitHub") { saveTicks(b, file, build) },
+            if (Token.get(this, GitHub.owner(b.repo)) != null) into.addView(primary("Save ticks to GitHub") { saveTicks(b, file, build) },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10) })
         }
 
@@ -376,7 +376,7 @@ class MainActivity : Activity() {
             into.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(strip) })
         }
         siteCard(b, into)
-        into.addView(Row(this, "Open on GitHub", "github.com/${GitHub.ORG}/${b.repo}", endValue("›", Kit.CHAMPAGNE)) { view("https://github.com/${GitHub.ORG}/${b.repo}") },
+        into.addView(Row(this, "Open on GitHub", "github.com/${GitHub.slug(b.repo)}", endValue("›", Kit.CHAMPAGNE)) { view("https://github.com/${GitHub.slug(b.repo)}") },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14) })
     }
 
@@ -520,17 +520,24 @@ class MainActivity : Activity() {
         screen.add(Card(this).apply {
             row(Row(this@MainActivity, "GitHub token", if (Token.get(this@MainActivity) != null) "Saved, kept encrypted on the phone" else "Optional: raises the hourly limit, shows open pull requests, and lets ticks be saved to the repos",
                 endValue(if (Token.get(this@MainActivity) != null) "Change  ›" else "Add  ›", Kit.CHAMPAGNE)) { editToken() })
+            GitHub.PRIVATE.values.distinct().forEach { owner ->
+                val has = Token.get(this@MainActivity, owner) != null
+                row(Row(this@MainActivity, "Token for $owner", if (has) "Saved, kept encrypted on the phone" else "Lists and installs the private apps kept there (Indagine)",
+                    endValue(if (has) "Change  ›" else "Add  ›", Kit.CHAMPAGNE)) { editToken(owner) })
+            }
         })
         val read = if (loadedAt > 0) " · read ${ago(loadedAt)}" else ""
         screen.add(text("Version " + runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault("?") + read, 12f, Kit.MUTED).apply { setPadding(px(4), px(16), 0, px(24)) })
     }
 
-    private fun editToken() {
-        val f = field("github_pat_…", "")
-        Sheet.show(this, "GitHub token", action = "Save" to { s ->
-            Token.set(this, f.text.toString().ifBlank { null }); s.dismiss(); loadedAt = 0; load()
+    private fun editToken(owner: String = GitHub.ORG) {
+        val f = field("github_pat_…", "").apply { transformationMethod = android.text.method.PasswordTransformationMethod.getInstance() }
+        Sheet.show(this, if (owner == GitHub.ORG) "GitHub token" else "Token for $owner", action = "Save" to { s ->
+            Token.set(this, f.text.toString().ifBlank { null }, owner); s.dismiss(); loadedAt = 0; load()
         }) { s ->
-            s.body.addView(text("A fine-grained token for cerniera-studio with read access to Actions, Contents and Pull requests, and write access to Contents if ticks are to be saved back. It is encrypted with a key held in Android's keystore. Leave empty and save to remove it.", 13.5f, Kit.MUTED).apply { setPadding(0, 0, 0, px(12)) })
+            s.body.addView(text(if (owner == GitHub.ORG) "A fine-grained token for cerniera-studio with read access to Actions, Contents and Pull requests, and write access to Contents if ticks are to be saved back. It is encrypted with a key held in Android's keystore. Leave empty and save to remove it."
+                else "A fine-grained token with $owner as its resource owner, limited to the private app repos (Indagine), with read access to Actions, Contents and Pull requests. A token reaches one owner only, so this one is separate from the studio's. It is encrypted with a key held in Android's keystore and sent only to GitHub. Leave empty and save to remove it.",
+                13.5f, Kit.MUTED).apply { setPadding(0, 0, 0, px(12)) })
             s.body.addView(f)
         }
     }

@@ -30,7 +30,10 @@ object Installer {
         io.execute {
             runCatching {
                 val file = File(app.cacheDir, "build.apk")
-                var url = URL(asset.url)
+                // A private repo's file is asked of the API with the token; GitHub then redirects to a signed
+                // link on its file host, which must not be sent the token
+                var url = URL(asset.api ?: asset.url)
+                val token = asset.api?.let { a -> Token.get(app, a.substringAfter("/repos/").substringBefore("/")) ?: throw java.io.IOException("A GitHub token is needed for this app") }
                 var conn: HttpURLConnection
                 // Release files redirect to GitHub's file host: followed by hand, so nothing is lost on the way
                 var hops = 0
@@ -38,6 +41,10 @@ object Installer {
                     conn = (url.openConnection() as HttpURLConnection).apply {
                         instanceFollowRedirects = false; connectTimeout = 15_000; readTimeout = 30_000
                         setRequestProperty("User-Agent", "Cerniera-Officina")
+                        if (token != null && url.host == "api.github.com") {
+                            setRequestProperty("Accept", "application/octet-stream")
+                            setRequestProperty("Authorization", "Bearer $token")
+                        }
                     }
                     if (conn.responseCode in 300..399 && hops++ < 5) { url = URL(url, conn.getHeaderField("Location")); conn.disconnect(); continue }
                     break

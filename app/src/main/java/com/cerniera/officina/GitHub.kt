@@ -16,7 +16,8 @@ data class Release(
     val number: Long? get() = tag.removePrefix("build-").toLongOrNull()
 }
 
-data class Asset(val name: String, val url: String, val size: Long)
+/** A release file. [api] is set for a private repo's file, which is fetched through the API with the token. */
+data class Asset(val name: String, val url: String, val size: Long, val api: String? = null)
 
 /** The latest workflow run on a repo: its lamp. */
 data class Run(val name: String, val status: String, val conclusion: String?, val branch: String, val created: Long, val url: String)
@@ -31,6 +32,23 @@ data class ChecksFile(val text: String, val sha: String)
  */
 object GitHub {
     const val ORG = "cerniera-studio"
+
+    /**
+     * Apps kept in a private repo outside the studio's organisation (4 Dec 2026): Ferguson Consultancy's
+     * financial crime tools. Listed only with a saved token that can read them.
+     */
+    val PRIVATE = mapOf("indagine" to "fergusonconsultancy")
+
+    /** owner/name for a repo: the studio's, or a private one's own owner. */
+    fun owner(repo: String) = PRIVATE[repo.lowercase()] ?: ORG
+    fun slug(repo: String) = owner(repo) + "/" + repo
+
+    /** The token for whoever owns the repo a request names: a fine-grained token reaches one owner only. */
+    private fun tokenFor(c: Context, path: String): String? {
+        val owner = PRIVATE.values.firstOrNull { path.startsWith("/repos/$it/") }
+        return if (owner != null) Token.get(c, owner) else Token.get(c)
+    }
+    fun isPrivate(repo: String) = repo.lowercase() in PRIVATE
     private const val API = "https://api.github.com"
 
     class Limited(val resetAt: Long) : Exception("GitHub's hourly limit is reached")
@@ -59,7 +77,7 @@ object GitHub {
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             setRequestProperty("User-Agent", "Cerniera-Officina")
-            Token.get(c)?.let { setRequestProperty("Authorization", "Bearer $it") }
+            tokenFor(c, path)?.let { setRequestProperty("Authorization", "Bearer $it") }
             if (cache.exists() && tagFile.exists()) setRequestProperty("If-None-Match", tagFile.readText())
         }
         try {
@@ -92,17 +110,22 @@ object GitHub {
     /** The studio's public repos, newest push first. One request answers for every app. */
     fun repos(c: Context): List<Repo> {
         val a = JSONArray(get(c, "/orgs/$ORG/repos?per_page=100&type=public") ?: "[]")
-        return (0 until a.length()).map { a.getJSONObject(it) }
+        val public = (0 until a.length()).map { a.getJSONObject(it) }
             .map { Repo(it.getString("name"), it.optBoolean("archived"), time(it.optString("pushed_at"))) }
-            .sortedByDescending { it.pushed }
+        // A private repo costs one request each, and only with a token: without one GitHub says it doesn't exist
+        val private = PRIVATE.filter { (_, owner) -> Token.get(c, owner) != null }.mapNotNull { (name, owner) ->
+            runCatching { get(c, "/repos/$owner/$name")?.let { JSONObject(it) } }.getOrNull()
+                ?.let { Repo(it.getString("name"), it.optBoolean("archived"), time(it.optString("pushed_at"))) }
+        }
+        return (public + private).sortedByDescending { it.pushed }
     }
 
     fun releases(c: Context, repo: String): List<Release> {
-        val a = JSONArray(get(c, "/repos/$ORG/$repo/releases?per_page=12") ?: "[]")
+        val a = JSONArray(get(c, "/repos/${slug(repo)}/releases?per_page=12") ?: "[]")
         return (0 until a.length()).map { a.getJSONObject(it) }.filter { !it.optBoolean("draft") }.map { r ->
             val assets = r.optJSONArray("assets") ?: JSONArray()
             val files = (0 until assets.length()).map { assets.getJSONObject(it) }
-                .map { Asset(it.getString("name"), it.getString("browser_download_url"), it.optLong("size")) }
+                .map { Asset(it.getString("name"), it.getString("browser_download_url"), it.optLong("size"), it.optString("url").takeIf { isPrivate(repo) }) }
             val name = r.optString("name").ifBlank { r.getString("tag_name") }
             // Branch builds name their branch in brackets: "Sveglia build 13 (shapes)"
             val branch = Regex("\\(([^)]+)\\)\\s*$").find(name)?.groupValues?.get(1)
@@ -115,7 +138,7 @@ object GitHub {
     }
 
     fun latestRun(c: Context, repo: String): Run? {
-        val o = JSONObject(get(c, "/repos/$ORG/$repo/actions/runs?per_page=1") ?: return null)
+        val o = JSONObject(get(c, "/repos/${slug(repo)}/actions/runs?per_page=1") ?: return null)
         val r = o.optJSONArray("workflow_runs")?.optJSONObject(0) ?: return null
         return Run(r.optString("name"), r.optString("status"), r.optString("conclusion").takeIf { it.isNotBlank() && it != "null" },
             r.optString("head_branch"), time(r.optString("created_at")), r.optString("html_url"))
@@ -123,7 +146,7 @@ object GitHub {
 
     /** FOLD_CHECKS.md, if the repo keeps one. */
     fun checks(c: Context, repo: String): ChecksFile? {
-        val o = JSONObject(get(c, "/repos/$ORG/$repo/contents/FOLD_CHECKS.md") ?: return null)
+        val o = JSONObject(get(c, "/repos/${slug(repo)}/contents/FOLD_CHECKS.md") ?: return null)
         val text = String(android.util.Base64.decode(o.optString("content"), android.util.Base64.DEFAULT))
         return ChecksFile(text, o.optString("sha"))
     }
@@ -133,8 +156,8 @@ object GitHub {
      * limit is 60, and the rack already spends most of it. Branch builds still show work in progress.
      */
     fun pulls(c: Context, repo: String): List<String> {
-        if (Token.get(c) == null) return emptyList()
-        val a = JSONArray(get(c, "/repos/$ORG/$repo/pulls?state=open&per_page=10") ?: "[]")
+        if (Token.get(c, owner(repo)) == null) return emptyList()
+        val a = JSONArray(get(c, "/repos/${slug(repo)}/pulls?state=open&per_page=10") ?: "[]")
         return (0 until a.length()).map { a.getJSONObject(it) }
             .map { "#" + it.optInt("number") + " " + (it.optJSONObject("head")?.optString("ref") ?: "") }
     }
@@ -149,7 +172,7 @@ object GitHub {
     fun appId(c: Context, repo: String): String? {
         val prefs = c.getSharedPreferences("officina", Context.MODE_PRIVATE)
         prefs.getString("app_id:$repo", null)?.let { return it }
-        val o = JSONObject(get(c, "/repos/$ORG/$repo/contents/app/build.gradle.kts") ?: return null)
+        val o = JSONObject(get(c, "/repos/${slug(repo)}/contents/app/build.gradle.kts") ?: return null)
         val text = String(android.util.Base64.decode(o.optString("content"), android.util.Base64.DEFAULT))
         val id = Regex("applicationId\\s*=\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1) ?: return null
         prefs.edit().putString("app_id:$repo", id).apply()
@@ -158,8 +181,8 @@ object GitHub {
 
     /** Saves a new FOLD_CHECKS.md to the default branch. Needs a token with Contents write. */
     fun putChecks(c: Context, repo: String, text: String, sha: String, message: String) {
-        val token = Token.get(c) ?: throw IllegalStateException("No token saved")
-        val conn = (URL("$API/repos/$ORG/$repo/contents/FOLD_CHECKS.md").openConnection() as HttpURLConnection).apply {
+        val token = Token.get(c, owner(repo)) ?: throw IllegalStateException("No token saved")
+        val conn = (URL("$API/repos/${slug(repo)}/contents/FOLD_CHECKS.md").openConnection() as HttpURLConnection).apply {
             requestMethod = "PUT"; doOutput = true
             connectTimeout = 12_000; readTimeout = 20_000
             setRequestProperty("Accept", "application/vnd.github+json")
@@ -174,7 +197,7 @@ object GitHub {
             if (conn.responseCode !in 200..201) throw java.io.IOException("GitHub answered ${conn.responseCode}")
         } finally { conn.disconnect() }
         // The next read must see the new file, not the cached one
-        cacheFile(c, "/repos/$ORG/$repo/contents/FOLD_CHECKS.md").delete()
+        cacheFile(c, "/repos/${slug(repo)}/contents/FOLD_CHECKS.md").delete()
     }
 
     private fun time(iso: String): Long = runCatching { java.time.Instant.parse(iso).toEpochMilli() }.getOrDefault(0L)
@@ -186,7 +209,9 @@ object GitHub {
  */
 object Token {
     private const val ALIAS = "officina-token"
-    private fun prefs(c: Context) = c.getSharedPreferences("officina_token", Context.MODE_PRIVATE)
+    /** The studio's token keeps its original file; another owner's (4 Dec 2026) has its own, under the same key. */
+    private fun prefs(c: Context, owner: String) =
+        c.getSharedPreferences(if (owner == GitHub.ORG) "officina_token" else "officina_token_$owner", Context.MODE_PRIVATE)
 
     private fun key(): javax.crypto.SecretKey {
         val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -200,31 +225,31 @@ object Token {
         return g.generateKey()
     }
 
-    @Volatile private var cached: String? = null
+    private val cached = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    fun get(c: Context): String? {
-        cached?.let { return it }
-        val p = prefs(c)
+    fun get(c: Context, owner: String = GitHub.ORG): String? {
+        cached[owner]?.let { return it }
+        val p = prefs(c, owner)
         val data = p.getString("data", null) ?: return null
         val iv = p.getString("iv", null) ?: return null
         return runCatching {
             val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(javax.crypto.Cipher.DECRYPT_MODE, key(), javax.crypto.spec.GCMParameterSpec(128, android.util.Base64.decode(iv, 0)))
             String(cipher.doFinal(android.util.Base64.decode(data, 0)))
-        }.getOrNull().also { cached = it }
+        }.getOrNull()?.also { cached[owner] = it }
     }
 
-    fun set(c: Context, token: String?) {
+    fun set(c: Context, token: String?, owner: String = GitHub.ORG) {
         // A new token (or none) has its own hourly limit: ask GitHub again rather than wait out the old one
         GitHub.limitedUntil = 0L
-        cached = null
-        if (token.isNullOrBlank()) { prefs(c).edit().clear().apply(); return }
+        cached.remove(owner)
+        if (token.isNullOrBlank()) { prefs(c, owner).edit().clear().apply(); return }
         val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key())
-        prefs(c).edit()
+        prefs(c, owner).edit()
             .putString("iv", android.util.Base64.encodeToString(cipher.iv, android.util.Base64.NO_WRAP))
             .putString("data", android.util.Base64.encodeToString(cipher.doFinal(token.trim().toByteArray()), android.util.Base64.NO_WRAP))
             .apply()
-        cached = token.trim()
+        cached[owner] = token.trim()
     }
 }
