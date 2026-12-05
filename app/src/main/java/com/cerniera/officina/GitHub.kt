@@ -144,6 +144,18 @@ object GitHub {
             r.optString("head_branch"), time(r.optString("created_at")), r.optString("html_url"))
     }
 
+    /**
+     * The build numbers on main that came out green (5 Dec 2026, for Tagliando): Build APK runs on main
+     * that passed, build and emulator test alike. A build's number is its Build APK run number.
+     */
+    fun greenOnMain(c: Context, repo: String): Set<Long> {
+        val o = JSONObject(get(c, "/repos/${slug(repo)}/actions/runs?branch=main&status=success&per_page=40") ?: return emptySet())
+        val a = o.optJSONArray("workflow_runs") ?: return emptySet()
+        return (0 until a.length()).map { a.getJSONObject(it) }
+            .filter { it.optString("name") == "Build APK" && it.optString("head_branch") == "main" && it.optString("conclusion") == "success" }
+            .map { it.optLong("run_number") }.toSet()
+    }
+
     /** FOLD_CHECKS.md, if the repo keeps one. */
     fun checks(c: Context, repo: String): ChecksFile? {
         val o = JSONObject(get(c, "/repos/${slug(repo)}/contents/FOLD_CHECKS.md") ?: return null)

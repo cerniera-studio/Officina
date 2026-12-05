@@ -19,6 +19,14 @@ adb shell input swipe 540 1700 540 900 300; sleep 1   # the rack now stands belo
 tap_text "Sveglia"; sleep 8; shot bench-sveglia
 adb shell input swipe 540 1900 540 700 300; sleep 3; shot bench-sveglia-lower
 adb shell input keyevent KEYCODE_BACK; sleep 1
+# Tagliando's morning line, as a pass would leave it; it then stands above the rack in every shape
+adb shell am force-stop $PKG
+adb shell am start -n $PKG/.MainActivity --es tagliando preview
+sleep 15; adb shell input swipe 540 1700 540 900 300; sleep 1; shot tagliando-line
+# A real pass on a phone with no Cerniera apps: nothing to install, and nothing may crash
+adb shell am start -n $PKG/.MainActivity --es tagliando now; sleep 15
+adb shell run-as $PKG cat shared_prefs/tagliando.xml || true
+adb shell am start -n $PKG/.MainActivity --es tagliando preview; sleep 5
 
 bash tools/shapes.sh
 

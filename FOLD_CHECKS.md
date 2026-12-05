@@ -26,6 +26,16 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [ ] An update to an app Officina installed goes through without a prompt
 - [ ] Officina updates itself
 
+## Tagliando
+
+- [ ] The first time Officina opens after this build, Android books Tagliando (Settings shows "No pass yet")
+- [ ] After a night on the charger and Wi-Fi, apps with a newer green build on main are updated without a prompt
+- [ ] The morning line stands above the rack, names what was updated, and is gone the next day
+- [ ] A branch build on the rack is never installed overnight
+- [ ] With an alarm set inside two hours, Sveglia is left alone and Settings says why
+- [ ] Officina updates itself last, and the line still names it
+- [ ] Settings: the switch turns it off, and the last pass is told in full there
+
 ## Checks
 
 - [ ] Ticks survive closing the app

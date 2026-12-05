@@ -73,7 +73,23 @@ class MainActivity : Activity() {
         Kit.follow(this)
         content = FrameLayout(this)
         setContentView(content)
+        Tagliando.schedule(this)
+        hook(intent)
         render()
+    }
+
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); hook(i) }
+
+    /**
+     * adb hooks for Tagliando: `--es tagliando preview` writes a demonstration morning line (for the
+     * emulator's pictures); `--es tagliando now` runs a pass straight away, without waiting for the
+     * charger and the night. A pass only ever installs newer green builds from main.
+     */
+    private fun hook(i: Intent?) {
+        when (i?.getStringExtra("tagliando")) {
+            "preview" -> Tagliando.preview(this)
+            "now" -> io.execute { runCatching { Tagliando.pass(applicationContext) }; runOnUiThread { if (!isDestroyed) render() } }
+        }
     }
 
     override fun onResume() {
@@ -179,6 +195,12 @@ class MainActivity : Activity() {
         val stages = workshop()
         screen.add(stages)
         screen.section("The rack", Tier.APP)
+        // Tagliando's morning line: what was updated overnight, for the day after (5 Dec 2026)
+        Tagliando.line(Tagliando.last(this))?.let { line ->
+            val words = android.text.SpannableString(line)
+            words.setSpan(android.text.style.ForegroundColorSpan(Kit.CHAMPAGNE), 0, line.indexOf(':').coerceAtLeast(0), android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            screen.add(text(words, 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(10)) })
+        }
         val rack = rack()
         screen.add(rack)
         (error ?: if (GitHub.limited) "GitHub's hourly limit is spent, so this is the list as last read. It resets at " +
@@ -518,6 +540,9 @@ class MainActivity : Activity() {
     private fun settings(screen: Screen) {
         screen.section("Settings", Tier.TECHNICAL)
         screen.add(Card(this).apply {
+            row(Row(this@MainActivity, "Tagliando", tagliandoWords(), Toggle(this@MainActivity, Tagliando.on(this@MainActivity)) { on ->
+                Tagliando.set(this@MainActivity, on); render()
+            }))
             row(Row(this@MainActivity, "GitHub token", if (Token.get(this@MainActivity) != null) "Saved, kept encrypted on the phone" else "Optional: raises the hourly limit, shows open pull requests, and lets ticks be saved to the repos",
                 endValue(if (Token.get(this@MainActivity) != null) "Change  ›" else "Add  ›", Kit.CHAMPAGNE)) { editToken() })
             GitHub.PRIVATE.values.distinct().forEach { owner ->
@@ -528,6 +553,18 @@ class MainActivity : Activity() {
         })
         val read = if (loadedAt > 0) " · read ${ago(loadedAt)}" else ""
         screen.add(text("Version " + runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrDefault("?") + read, 12f, Kit.MUTED).apply { setPadding(px(4), px(16), 0, px(24)) })
+    }
+
+    /** The last overnight pass in full: what was updated and what waited, with the reason (settings only). */
+    private fun tagliandoWords(): String {
+        if (!Tagliando.on(this)) return "Off. Updates wait for a tap on the rack"
+        val p = Tagliando.last(this) ?: return "Overnight, while charging and on Wi-Fi, installs each app's newest green build from main. No pass yet"
+        val at = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.UK).format(java.util.Date(p.at))
+        return buildString {
+            append("Last pass $at: ")
+            append(if (p.updated.isEmpty()) "nothing new to install" else "updated " + p.updated.joinToString(", ") { "${it.title} ${it.build}" })
+            p.waiting.forEach { append("\n${it.title}${it.build?.let { b -> " $b" } ?: ""} waited: ${it.why}") }
+        }
     }
 
     private fun editToken(owner: String = GitHub.ORG) {
@@ -568,6 +605,7 @@ class MainActivity : Activity() {
 
         val NOTES = listOf(
             "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
+            "Tagliando" to "While the Fold is charging, resting and on Wi-Fi, Officina installs each app's newest green build from main: only builds from main whose run passed, only for apps already on the phone, and never an older build than the phone has. Branch builds are never installed overnight. Sveglia is left alone when an alarm is due within two hours, and Officina updates itself last. In the morning one line above the rack says what was updated; Settings has the full account and the switch.",
             "Reading again" to "Officina reads the studio when you open it, and again after two minutes away. Tap the pill at the top to read it now.",
             "The rack" to "The apps stand in one rack. The newest build comes forward to the top and the rest settle back beneath it; a build you haven't looked at carries a champagne dot.",
             "Main or branch" to "Every build says where it came from. \"main\" is the real app. A build still on a branch says so in amber, with main's newest build beneath it, so a change that only looks finished on the phone can't pass for one that is.",
