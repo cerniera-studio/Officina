@@ -36,7 +36,10 @@ object Tagliando {
     fun set(c: Context, on: Boolean) { prefs(c).edit().putBoolean("on", on).apply(); schedule(c) }
 
     /** Booked with Android: charging, idle, on Wi-Fi; looked at every few hours while those hold. */
-    fun schedule(c: Context) {
+    fun schedule(c: Context) { runCatching { book(c) } }
+
+    // Never allowed to close Officina: a booking Android refuses only means no overnight pass
+    private fun book(c: Context) {
         val js = c.getSystemService(JobScheduler::class.java) ?: return
         if (!on(c)) { js.cancel(JOB); return }
         if (js.getPendingJob(JOB) != null) return
