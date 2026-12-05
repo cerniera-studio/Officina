@@ -4,6 +4,11 @@
     <!-- Reading the studio's builds from GitHub, and installing them -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Updates to apps Officina installed go through without a prompt (Android 12+ asks the
+         installer to declare it); Tagliando's overnight installs depend on it -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Tagliando's booking with Android survives a restart -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- To tell which build of each app is on the phone: apps with a launcher icon are visible
          (every Cerniera app has one); package names come from each repo's build file -->
@@ -35,6 +40,12 @@
         </activity>
 
         <receiver android:name=".Installed" android:exported="false" />
+
+        <!-- Tagliando: run by Android while the phone charges, rests and is on Wi-Fi -->
+        <service
+            android:name=".TagliandoJob"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Collaudo's walks: exported so Collaudo can reach it; each broadcast is kept only if
              Android says it came from com.cerniera.collaudo (CollaudoResult) -->
