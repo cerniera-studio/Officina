@@ -15,3 +15,7 @@ Write one idea per line under the heading, as `- **Name**: what it is`. When an 
 - **Fino in fondo**: Collaudo scrolls every list to the end in each screen shape and checks each screenful, not just what shows at rest
 - **Lettore**: Dorso reads the piece aloud; folded, the jacket on the cover becomes the player; unfolded, the page follows the voice
 - **Albo**: the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags
+- **Staffetta**: when someone you've named has a message waiting, Fold Motion's last point of light glides as a rosso bead from the crease to Spia's lamp on the taskbar
+- **Entra**: ten minutes before an online meeting, Fold Widgets' agenda row grows a Join button for Teams, Meet or Zoom; Momento gains a "joining" moment
+- **Andatura**: on a heavy day Riserva's gauge shows the pace you're keeping beside your usual one, and the reserve lamp lights in time
+- **Reperto**: escalating an adverse media hit in Indagine saves the article as it stood, with a hash and the time
