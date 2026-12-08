@@ -19,3 +19,6 @@ Write one idea per line under the heading, as `- **Name**: what it is`. When an 
 - **Entra**: ten minutes before an online meeting, Fold Widgets' agenda row grows a Join button for Teams, Meet or Zoom; Momento gains a "joining" moment
 - **Andatura**: on a heavy day Riserva's gauge shows the pace you're keeping beside your usual one, and the reserve lamp lights in time
 - **Reperto**: escalating an adverse media hit in Indagine saves the article as it stood, with a hash and the time
+- **In macchina**: Nodo reminders that come due when the phone connects to the car's Bluetooth, or a few minutes after it disconnects
+- **Approdo**: when the next diary event has a place, Cielo shows the weather there at the event's time, using the place Partenza already finds
+- **Oltremare**: Indagine follows an overseas owner through the Register of Overseas Entities and the free global LEI register, with five new red flags
