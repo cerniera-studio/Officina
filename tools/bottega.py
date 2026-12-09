@@ -49,8 +49,9 @@ def basket(text):
         for l in lines[start + 1:]:
             if l.strip().startswith("## "): break
             body.append(l)
-    item = re.compile(r"^\s*[-*]\s+\*\*(.+?)\*\*\s*[:—–-]?\s*(.*)$")
-    return [(m.group(1).strip(), m.group(2).strip()) for m in map(item.match, body) if m]
+    # "- **Name** (added 2026-11-23; reviewed 2026-12-09): what it is"; the bracket is optional (9 Dec 2026)
+    item = re.compile(r"^\s*[-*]\s+\*\*(.+?)\*\*\s*(?:\(([^)]*)\))?\s*[:—–-]?\s*(.*)$")
+    return [(m.group(1).strip(), m.group(3).strip()) for m in map(item.match, body) if m]
 
 
 def card_key(t):

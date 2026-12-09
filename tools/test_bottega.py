@@ -25,6 +25,10 @@ class Rules(unittest.TestCase):
         text = "# Holding basket\n\n- **Not this**: above the heading\n\n## In the basket\n\n- **Faro**: a lamp\n- **Stemma** icons\n* **Vaglio** — a sieve\n\n## Left\n- **Coda**: gone\n"
         self.assertEqual(basket(text), [("Faro", "a lamp"), ("Stemma", "icons"), ("Vaglio", "a sieve")])
 
+    def test_basket_dates_are_not_the_line(self):
+        text = "## In the basket\n- **Faro** (added 2026-11-23): a lamp\n- **Albo** (added 2026-12-04; reviewed 2026-12-09): the register\n"
+        self.assertEqual(basket(text), [("Faro", "a lamp"), ("Albo", "the register")])
+
     def test_repo_basket_reads(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.assertGreater(len(basket(read(os.path.join(root, "BASKET.md")))), 0)

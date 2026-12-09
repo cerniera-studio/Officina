@@ -175,9 +175,24 @@ object GitHub {
     }
 
     /** The holding basket: BASKET.md in Officina's own repo, read on every refresh (an unchanged file costs nothing). */
-    fun basket(c: Context): List<Idea> {
-        val o = JSONObject(get(c, "/repos/$ORG/officina/contents/BASKET.md") ?: return emptyList())
-        return Stages.basket(String(android.util.Base64.decode(o.optString("content"), android.util.Base64.DEFAULT)))
+    fun basket(c: Context): List<Idea> = basketFile(c)?.let { Stages.basket(it.text) } ?: emptyList()
+
+    /** BASKET.md and the version GitHub holds, needed to save a change back. */
+    fun basketFile(c: Context): ChecksFile? {
+        val o = JSONObject(get(c, "/repos/$ORG/officina/contents/BASKET.md") ?: return null)
+        return ChecksFile(String(android.util.Base64.decode(o.optString("content"), android.util.Base64.DEFAULT)), o.optString("sha"))
+    }
+
+    /**
+     * Changes one idea in BASKET.md on main (9 Dec 2026): read fresh, changed by [edit], saved back.
+     * [edit] returns null when the idea is no longer there. Needs the studio's token with Contents write.
+     */
+    fun editBasket(c: Context, message: String, edit: (String) -> String?) {
+        val path = "/repos/$ORG/officina/contents/BASKET.md"
+        cacheFile(c, path).delete()
+        val file = basketFile(c) ?: throw java.io.IOException("BASKET.md couldn't be read")
+        val text = edit(file.text) ?: throw java.io.IOException("It's no longer in the basket")
+        putFile(c, "officina", "BASKET.md", text, file.sha, message)
     }
 
     /** The app's package name, read once from its build file and kept. */
@@ -192,9 +207,12 @@ object GitHub {
     }
 
     /** Saves a new FOLD_CHECKS.md to the default branch. Needs a token with Contents write. */
-    fun putChecks(c: Context, repo: String, text: String, sha: String, message: String) {
+    fun putChecks(c: Context, repo: String, text: String, sha: String, message: String) = putFile(c, repo, "FOLD_CHECKS.md", text, sha, message)
+
+    /** Saves a file to the repo's default branch, over the version [sha]. Needs a token with Contents write. */
+    fun putFile(c: Context, repo: String, file: String, text: String, sha: String, message: String) {
         val token = Token.get(c, owner(repo)) ?: throw IllegalStateException("No token saved")
-        val conn = (URL("$API/repos/${slug(repo)}/contents/FOLD_CHECKS.md").openConnection() as HttpURLConnection).apply {
+        val conn = (URL("$API/repos/${slug(repo)}/contents/$file").openConnection() as HttpURLConnection).apply {
             requestMethod = "PUT"; doOutput = true
             connectTimeout = 12_000; readTimeout = 20_000
             setRequestProperty("Accept", "application/vnd.github+json")
@@ -206,10 +224,15 @@ object GitHub {
             .put("content", android.util.Base64.encodeToString(text.toByteArray(), android.util.Base64.NO_WRAP))
         try {
             conn.outputStream.use { it.write(body.toString().toByteArray()) }
-            if (conn.responseCode !in 200..201) throw java.io.IOException("GitHub answered ${conn.responseCode}")
+            when (val code = conn.responseCode) {
+                200, 201 -> {}
+                409 -> throw java.io.IOException("the file changed on GitHub meanwhile; read again and retry")
+                403, 404 -> throw java.io.IOException("the token can't write to $repo (needs Contents: Read and write)")
+                else -> throw java.io.IOException("GitHub answered $code")
+            }
         } finally { conn.disconnect() }
         // The next read must see the new file, not the cached one
-        cacheFile(c, "/repos/${slug(repo)}/contents/FOLD_CHECKS.md").delete()
+        cacheFile(c, "/repos/${slug(repo)}/contents/$file").delete()
     }
 
     private fun time(iso: String): Long = runCatching { java.time.Instant.parse(iso).toEpochMilli() }.getOrDefault(0L)

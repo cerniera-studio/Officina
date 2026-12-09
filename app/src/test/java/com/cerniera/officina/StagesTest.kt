@@ -34,4 +34,38 @@ class StagesTest {
         val text = "# Holding basket\n\n- **Not this**: above the heading\n\n## In the basket\n\n- **Faro**: a lamp\n- **Stemma** icons\n* **Vaglio** — a sieve\n\n## Left\n- **Coda**: gone\n"
         assertEquals(listOf(Idea("Faro", "a lamp"), Idea("Stemma", "icons"), Idea("Vaglio", "a sieve")), Stages.basket(text))
     }
+
+    private fun day(s: String): java.time.LocalDate = java.time.LocalDate.parse(s)
+
+    @Test fun basketDates() {
+        val text = "## In the basket\n- **Faro** (added 2026-11-23): a lamp\n- **Albo** (added 2026-12-04; reviewed 2026-12-09): the register\n- **Vaglio**: a sieve\n"
+        assertEquals(listOf(
+            Idea("Faro", "a lamp", day("2026-11-23")),
+            Idea("Albo", "the register", day("2026-12-04"), day("2026-12-09")),
+            Idea("Vaglio", "a sieve")), Stages.basket(text))
+    }
+
+    @Test fun ageLamps() {
+        val today = day("2026-12-09")
+        assertEquals(Age.FRESH, Stages.age(Idea("A", "", day("2026-12-03")), today))
+        assertEquals(Age.DUE, Stages.age(Idea("A", "", day("2026-12-02")), today))
+        assertEquals(Age.DUE, Stages.age(Idea("A", "", day("2026-11-26")), today))
+        assertEquals(Age.OVERDUE, Stages.age(Idea("A", "", day("2026-11-25")), today))
+        // Keeping it counts as a look
+        assertEquals(Age.FRESH, Stages.age(Idea("A", "", day("2026-11-01"), day("2026-12-08")), today))
+        assertEquals(Age.UNKNOWN, Stages.age(Idea("A", ""), today))
+    }
+
+    @Test fun oldestLookFirst() {
+        val ideas = listOf(Idea("New", "", day("2026-12-07")), Idea("Undated", ""), Idea("Old", "", day("2026-11-23")), Idea("Kept", "", day("2026-11-20"), day("2026-12-08")))
+        assertEquals(listOf("Old", "New", "Kept", "Undated"), Stages.byAge(ideas).map { it.name })
+    }
+
+    @Test fun removeAndKeep() {
+        val text = "# Holding basket\n\n## In the basket\n\n- **Faro** (added 2026-11-23): a lamp\n- **Albo** (added 2026-12-04): the register\n"
+        assertEquals("# Holding basket\n\n## In the basket\n\n- **Albo** (added 2026-12-04): the register\n", Stages.without(text, "faro"))
+        assertEquals(null, Stages.without(text, "Coda"))
+        assertEquals("# Holding basket\n\n## In the basket\n\n- **Faro** (added 2026-11-23; reviewed 2026-12-09): a lamp\n- **Albo** (added 2026-12-04): the register\n",
+            Stages.kept(text, "Faro", day("2026-12-09")))
+    }
 }
