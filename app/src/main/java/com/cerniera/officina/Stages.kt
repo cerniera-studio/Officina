@@ -76,7 +76,8 @@ object Stages {
         val lines = text.lines()
         val start = lines.indexOfFirst { it.trim().startsWith("## ") && it.contains("basket", ignoreCase = true) }
         val end = if (start < 0) lines.size else (start + 1 until lines.size).firstOrNull { lines[it].trim().startsWith("## ") } ?: lines.size
-        return (if (start < 0) 0 else start + 1 until end).mapNotNull { i ->
+        val from = if (start < 0) 0 else start + 1
+        return (from until end).mapNotNull { i ->
             ITEM.find(lines[i])?.let { m ->
                 val meta = m.groupValues[2]
                 i to Idea(m.groupValues[1].trim(), m.groupValues[3].trim(), date(meta, "added") ?: date(meta, ""), date(meta, "reviewed"))
