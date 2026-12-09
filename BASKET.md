@@ -14,7 +14,6 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 - **Stemma** (added 2026-11-27): Cerniera's icon style for every app on the phone, in place of the current icon pack
 - **Diurno** (added 2026-11-29): Sveglia's stand by day, the sun at its real height and the day's next things rising towards it
 - **Fino in fondo** (added 2026-12-04): Collaudo scrolls every list to the end in each screen shape and checks each screenful, not just what shows at rest
-- **Lettore** (added 2026-12-04): Dorso reads the piece aloud; folded, the jacket on the cover becomes the player; unfolded, the page follows the voice
 - **Albo** (added 2026-12-04): the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags
 - **Andatura** (added 2026-12-06): on a heavy day Riserva's gauge shows the pace you're keeping beside your usual one, and the reserve lamp lights in time
 - **Reperto** (added 2026-12-06): escalating an adverse media hit in Indagine saves the article as it stood, with a hash and the time
