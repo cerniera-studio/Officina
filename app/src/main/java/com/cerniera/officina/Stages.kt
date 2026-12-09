@@ -22,8 +22,25 @@ enum class Stage(val title: String, val line: String) {
 /** Where one app stands, and the plain reason why. */
 data class Placed(val stage: Stage, val why: String)
 
-/** One idea waiting in the holding basket. */
-data class Idea(val name: String, val line: String)
+/**
+ * One idea waiting in the holding basket, with the day it went in and the day Mechack last looked at it
+ * and kept it (9 Dec 2026). Either may be missing on a line written without them.
+ */
+data class Idea(val name: String, val line: String, val added: java.time.LocalDate? = null, val reviewed: java.time.LocalDate? = null) {
+    /** The last time the idea was looked at: kept on review, or else put in. */
+    val lastLook get() = reviewed ?: added
+}
+
+/**
+ * How long an idea has gone without a look (9 Dec 2026), shown with the rack's own lamps. Not a deadline:
+ * a lamp asks for a look, and "Keep for now" is as good an answer as a decision.
+ */
+enum class Age(val words: String) {
+    FRESH("Looked at this week"),
+    DUE("A week or more without a look"),
+    OVERDUE("Two weeks or more without a look: ready for a decision?"),
+    UNKNOWN("No date on its line"),
+}
 
 object Stages {
     /**
@@ -52,11 +69,61 @@ object Stages {
      * The ideas in BASKET.md: every "- **Name**: what it is" line under a "## In the basket" heading
      * (or anywhere, if the file has no such heading).
      */
-    fun basket(text: String): List<Idea> {
+    fun basket(text: String): List<Idea> = basketLines(text).map { it.second }
+
+    /** Each idea with the index of its line in [text], so one line can be changed or taken out. */
+    private fun basketLines(text: String): List<Pair<Int, Idea>> {
         val lines = text.lines()
         val start = lines.indexOfFirst { it.trim().startsWith("## ") && it.contains("basket", ignoreCase = true) }
-        val body = if (start < 0) lines else lines.drop(start + 1).takeWhile { !it.trim().startsWith("## ") }
-        val item = Regex("""^\s*[-*]\s+\*\*(.+?)\*\*\s*[:—–-]?\s*(.*)$""")
-        return body.mapNotNull { l -> item.find(l)?.let { Idea(it.groupValues[1].trim(), it.groupValues[2].trim()) } }
+        val end = if (start < 0) lines.size else (start + 1 until lines.size).firstOrNull { lines[it].trim().startsWith("## ") } ?: lines.size
+        return (if (start < 0) 0 else start + 1 until end).mapNotNull { i ->
+            ITEM.find(lines[i])?.let { m ->
+                val meta = m.groupValues[2]
+                i to Idea(m.groupValues[1].trim(), m.groupValues[3].trim(), date(meta, "added") ?: date(meta, ""), date(meta, "reviewed"))
+            }
+        }
+    }
+
+    /** "- **Name** (added 2026-11-23; reviewed 2026-12-09): what it is". The bracket is optional. */
+    private val ITEM = Regex("""^\s*[-*]\s+\*\*(.+?)\*\*\s*(?:\(([^)]*)\))?\s*[:—–-]?\s*(.*)$""")
+
+    private fun date(meta: String, word: String): java.time.LocalDate? {
+        val m = Regex((if (word.isEmpty()) "^\\s*" else "$word\\s+") + "(\\d{4}-\\d{2}-\\d{2})").find(meta) ?: return null
+        return runCatching { java.time.LocalDate.parse(m.groupValues[1]) }.getOrNull()
+    }
+
+    /** One idea's line, as BASKET.md writes it. */
+    fun line(i: Idea): String {
+        val meta = listOfNotNull(i.added?.let { "added $it" }, i.reviewed?.let { "reviewed $it" }).joinToString("; ")
+        return "- **${i.name}**" + (if (meta.isEmpty()) "" else " ($meta)") + ": " + i.line
+    }
+
+    /** The basket's cap (8 Dec 2026): at 13, one idea has to leave before another goes in. */
+    const val CAP = 13
+
+    /** Days since the idea was last looked at, or null without a date. */
+    fun days(i: Idea, today: java.time.LocalDate): Long? = i.lastLook?.let { java.time.temporal.ChronoUnit.DAYS.between(it, today).coerceAtLeast(0) }
+
+    /** Its lamp: green under a week since a look, amber from a week, rosso from two. */
+    fun age(i: Idea, today: java.time.LocalDate): Age = when (val d = days(i, today)) {
+        null -> Age.UNKNOWN
+        in 0 until 7 -> Age.FRESH
+        in 7 until 14 -> Age.DUE
+        else -> Age.OVERDUE
+    }
+
+    /** The basket in the order to look at it: longest without a look first, undated last. */
+    fun byAge(ideas: List<Idea>): List<Idea> = ideas.sortedWith(compareBy(nullsLast()) { it.lastLook })
+
+    /** BASKET.md without [name]'s line, or null if it isn't there. */
+    fun without(text: String, name: String): String? {
+        val at = basketLines(text).firstOrNull { it.second.name.equals(name, ignoreCase = true) }?.first ?: return null
+        return text.lines().filterIndexed { i, _ -> i != at }.joinToString("\n")
+    }
+
+    /** BASKET.md with [name] marked as looked at and kept on [day], or null if it isn't there. */
+    fun kept(text: String, name: String, day: java.time.LocalDate): String? {
+        val (at, idea) = basketLines(text).firstOrNull { it.second.name.equals(name, ignoreCase = true) } ?: return null
+        return text.lines().mapIndexed { i, l -> if (i == at) line(idea.copy(reviewed = day)) else l }.joinToString("\n")
     }
 }

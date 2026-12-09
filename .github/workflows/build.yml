@@ -2,6 +2,8 @@ name: Build APK
 
 on:
   push:
+    # A change to the holding basket alone (often saved from Officina itself) builds nothing (9 Dec 2026)
+    paths-ignore: [BASKET.md]
   workflow_dispatch:
 
 permissions:
