@@ -10,7 +10,6 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 
 - **Faro** (added 2026-11-23): a lamp on each partner's phone, lit by a gesture: one flash "thinking of you", two "thank you", steady "home safe"
 - **Cucitura** (added 2026-11-23): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
-- **Vaglio** (added 2026-11-25): while the phone is unfolded only people get through; everything else arrives as one summary when it folds
 - **Gazzetta** (added 2026-11-26): each new FCA final notice and OFSI penalty as a casebook of failed controls
 - **Stemma** (added 2026-11-27): Cerniera's icon style for every app on the phone, in place of the current icon pack
 - **Diurno** (added 2026-11-29): Sveglia's stand by day, the sun at its real height and the day's next things rising towards it
