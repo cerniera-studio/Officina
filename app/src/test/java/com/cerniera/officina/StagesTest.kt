@@ -35,7 +35,7 @@ class StagesTest {
         assertEquals(listOf(Idea("Faro", "a lamp"), Idea("Stemma", "icons"), Idea("Vaglio", "a sieve")), Stages.basket(text))
     }
 
-    private val day = java.time.LocalDate::parse
+    private fun day(s: String): java.time.LocalDate = java.time.LocalDate.parse(s)
 
     @Test fun basketDates() {
         val text = "## In the basket\n- **Faro** (added 2026-11-23): a lamp\n- **Albo** (added 2026-12-04; reviewed 2026-12-09): the register\n- **Vaglio**: a sieve\n"
