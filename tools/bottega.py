@@ -11,8 +11,14 @@ to match where each app really stands, by the same rules as Officina's Workshop 
 
 Each app has one card, a draft named exactly after the app (e.g. "Fold Widgets"); the sync adds it if
 it is missing. Issue cards are left alone: GitHub's own board workflows look after those.
-Basket cards are added when an idea is missing; a basket card whose idea has left BASKET.md is reported,
-never moved or deleted (it may have gone into development under another name, or been dropped).
+Basket cards are added when an idea is missing. When an idea leaves, BASKET.md keeps a line for it under
+"## Left the basket" saying how (10 Dec 2026), and the sync acts on it:
+- dropped: the card is archived;
+- into development in another app ("in Cielo"): the card moves to Building while that app is being built,
+  and is archived once the app's work is on main (Polish or Shipped);
+- into development as its own app: an app of the same name carries the card from then on (the rules above);
+  until its repo exists, the card waits in Building.
+A basket card whose idea has gone from BASKET.md without such a line is only reported, never touched.
 
 Needs BOTTEGA_TOKEN: a token that can write the org's Projects (classic: "project" and "read:org";
 fine-grained: owned by cerniera-studio, Organization permissions > Projects: Read and write).
@@ -52,6 +58,44 @@ def basket(text):
     # "- **Name** (added 2026-11-23; reviewed 2026-12-09): what it is"; the bracket is optional (9 Dec 2026)
     item = re.compile(r"^\s*[-*]\s+\*\*(.+?)\*\*\s*(?:\(([^)]*)\))?\s*[:—–-]?\s*(.*)$")
     return [(m.group(1).strip(), m.group(3).strip()) for m in map(item.match, body) if m]
+
+
+LEFT = re.compile(r"^\s*[-*]\s+\*\*(.+?)\*\*\s*\(([^)]*)\)")
+
+
+def left(text):
+    """
+    The ideas under "## Left the basket", as (name, outcome, host, day):
+    "- **Approdo** (into development 2026-12-10; in Cielo): …" -> ("Approdo", "development", "Cielo", "2026-12-10")
+    "- **Stemma** (into development 2026-12-10; own app): …"   -> ("Stemma", "development", None, "2026-12-10")
+    "- **Vaglio** (dropped 2026-12-09): …"                     -> ("Vaglio", "dropped", None, "2026-12-09")
+    """
+    lines = text.splitlines()
+    start = next((i for i, l in enumerate(lines) if l.strip().startswith("## ") and "left" in l.lower()), -1)
+    out = []
+    if start < 0: return out
+    for l in lines[start + 1:]:
+        if l.strip().startswith("## "): break
+        m = LEFT.match(l)
+        if not m: continue
+        meta = m.group(2).lower()
+        day = (re.search(r"\d{4}-\d{2}-\d{2}", meta) or [None])[0]
+        host = re.search(r"(?:^|;)\s*in\s+(.+?)\s*(?:;|$)", m.group(2))
+        if meta.startswith("dropped"): out.append((m.group(1).strip(), "dropped", None, day))
+        elif "development" in meta: out.append((m.group(1).strip(), "development", host.group(1).strip() if host else None, day))
+    return out
+
+
+def leaving(name, outcome, host, want):
+    """What to do with a left idea's card: ("archive" | "Building", why). Pure, tested."""
+    if outcome == "dropped": return "archive", "Dropped"
+    if host:
+        # "Fold Widgets", "fold-widgets" and "FoldWidgets" are one app: Officina writes the name it shows
+        norm = lambda t: re.sub(r"[^a-z0-9]", "", t.lower())
+        stage = next((v for k, v in want.items() if norm(k) == norm(host)), None)
+        if stage and stage[0] in ("Polish", "Shipped"): return "archive", f"In {host}, now on main"
+        return "Building", f"Being built in {host}"
+    return "Building", "Its own app, not on the board yet"
 
 
 def card_key(t):
@@ -186,6 +230,7 @@ def main():
     ideas = basket(read(os.path.join(ROOT, "BASKET.md"))) if os.path.exists(os.path.join(ROOT, "BASKET.md")) else []
     for name, line in ideas:
         want.setdefault(name, ("Holding basket", line))
+    gone_ideas = left(read(os.path.join(ROOT, "BASKET.md"))) if os.path.exists(os.path.join(ROOT, "BASKET.md")) else []
 
     pid, field, items = board()
     opt = option_ids(field)
@@ -212,8 +257,27 @@ def main():
             updateProjectV2ItemFieldValue(input: {projectId: $p, itemId: $i, fieldId: $f, value: {singleSelectOptionId: $o}}) { projectV2Item { id } } }""",
             p=pid, i=card["id"], f=field["id"], o=opt[stage])
 
-    # Basket cards whose idea has left BASKET.md: said, never touched
-    known = {n.lower() for n in want}
+    # Ideas that left the basket, as BASKET.md records it: archived, or moved to Building
+    for name, outcome, host, _ in gone_ideas:
+        card = cards.get(name.lower())
+        if not card or name.lower() in {n.lower() for n in want}: continue  # no card, or an app of that name has it
+        act, why = leaving(name, outcome, host, want)
+        now = (card.get("fieldValueByName") or {}).get("name") or ""
+        if act == "Building" and now.lower() == "building":
+            summary.append(f"  {'Building':<15} {name}: {why}")
+            continue
+        summary.append((f"✕ archived        {name}: {why}" if act == "archive" else f"→ {'Building':<15} {name}: {why} (was {now or 'no status'})"))
+        if dry: continue
+        if act == "archive":
+            gql("""mutation($p: ID!, $i: ID!) { archiveProjectV2Item(input: {projectId: $p, itemId: $i}) { item { id } } }""",
+                p=pid, i=card["id"])
+        else:
+            gql("""mutation($p: ID!, $i: ID!, $f: ID!, $o: String!) {
+                updateProjectV2ItemFieldValue(input: {projectId: $p, itemId: $i, fieldId: $f, value: {singleSelectOptionId: $o}}) { projectV2Item { id } } }""",
+                p=pid, i=card["id"], f=field["id"], o=opt["Building"])
+
+    # Basket cards whose idea has gone from BASKET.md with no line saying how: said, never touched
+    known = {n.lower() for n in want} | {g[0].lower() for g in gone_ideas}
     for key, it in cards.items():
         now = (it.get("fieldValueByName") or {}).get("name") or ""
         if now.lower() == "holding basket" and key not in known:

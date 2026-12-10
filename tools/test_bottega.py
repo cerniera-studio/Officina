@@ -1,7 +1,7 @@
 """The board sync's rules, on the same cases as StagesTest.kt. Run: python3 tools/test_bottega.py"""
 import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bottega import place, basket, retired, unticked, title, card_key, read
+from bottega import place, basket, retired, unticked, title, card_key, read, left, leaving
 
 
 class Rules(unittest.TestCase):
@@ -28,6 +28,30 @@ class Rules(unittest.TestCase):
     def test_basket_dates_are_not_the_line(self):
         text = "## In the basket\n- **Faro** (added 2026-11-23): a lamp\n- **Albo** (added 2026-12-04; reviewed 2026-12-09): the register\n"
         self.assertEqual(basket(text), [("Faro", "a lamp"), ("Albo", "the register")])
+
+    def test_left_is_not_in_the_basket(self):
+        text = "## In the basket\n- **Faro** (added 2026-11-23): a lamp\n\n## Left the basket\n- **Vaglio** (dropped 2026-12-09): a sieve\n"
+        self.assertEqual(basket(text), [("Faro", "a lamp")])
+
+    def test_left_lines(self):
+        text = ("## In the basket\n- **Faro**: a lamp\n\n## Left the basket\n\nHow each idea left.\n\n"
+                "- **Approdo** (into development 2026-12-10; in Cielo): the weather there\n"
+                "- **Stemma** (into development 2026-12-10; own app): icons\n"
+                "- **Vaglio** (dropped 2026-12-09): a sieve\n- **Odd**: no bracket, ignored\n")
+        self.assertEqual(left(text), [("Approdo", "development", "Cielo", "2026-12-10"),
+                                      ("Stemma", "development", None, "2026-12-10"),
+                                      ("Vaglio", "dropped", None, "2026-12-09")])
+        self.assertEqual(left("## In the basket\n- **Faro**: a lamp\n"), [])
+
+    def test_leaving(self):
+        want = {"Cielo": ("Shipped", "Build 60 on main"), "Sveglia": ("Building", "Open: #9 diurno"), "Riserva": ("Polish", "…")}
+        self.assertEqual(leaving("Vaglio", "dropped", None, want), ("archive", "Dropped"))
+        self.assertEqual(leaving("Approdo", "development", "Cielo", want), ("archive", "In Cielo, now on main"))
+        self.assertEqual(leaving("Andatura", "development", "riserva", want)[0], "archive")
+        self.assertEqual(leaving("Diurno", "development", "Sveglia", want), ("Building", "Being built in Sveglia"))
+        self.assertEqual(leaving("Nuovo", "development", "Nowhere", want)[0], "Building")
+        self.assertEqual(leaving("Lume", "development", "fold-widgets", {"Fold Widgets": ("Shipped", "")})[0], "archive")
+        self.assertEqual(leaving("Stemma", "development", None, want), ("Building", "Its own app, not on the board yet"))
 
     def test_repo_basket_reads(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

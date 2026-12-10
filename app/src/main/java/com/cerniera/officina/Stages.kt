@@ -122,6 +122,39 @@ object Stages {
         return text.lines().filterIndexed { i, _ -> i != at }.joinToString("\n")
     }
 
+    /**
+     * BASKET.md with [name] moved to "## Left the basket", saying how it left (10 Dec 2026), or null if
+     * it isn't in the basket. The Bottega sync reads that line: [host] null and [dropped] true archives
+     * the card; a [host] app moves it to Building until that app's work is on main; [ownApp] leaves it to
+     * the app of the same name. The newest departure goes first in the list.
+     */
+    fun leave(text: String, name: String, day: java.time.LocalDate, dropped: Boolean, host: String? = null): String? {
+        val (at, idea) = basketLines(text).firstOrNull { it.second.name.equals(name, ignoreCase = true) } ?: return null
+        val how = when {
+            dropped -> "dropped $day"
+            host != null -> "into development $day; in $host"
+            else -> "into development $day; own app"
+        }
+        val gone = "- **${idea.name}** ($how): ${idea.line}"
+        val lines = text.lines().filterIndexed { i, _ -> i != at }.toMutableList()
+        val head = lines.indexOfFirst { it.trim().startsWith("## ") && it.contains("left", ignoreCase = true) }
+        if (head < 0) {
+            while (lines.isNotEmpty() && lines.last().isBlank()) lines.removeAt(lines.size - 1)
+            lines += listOf("", "## Left the basket", "", gone, "")
+        } else {
+            // Above the first departure already listed, or else after the heading's own words
+            val next = (head + 1 until lines.size).firstOrNull { lines[it].trim().startsWith("## ") } ?: lines.size
+            val first = (head + 1 until next).firstOrNull { ITEM.containsMatchIn(lines[it]) }
+            if (first != null) lines.add(first, gone)
+            else {
+                var i = next
+                while (i > head + 1 && lines[i - 1].isBlank()) i--
+                lines.add(i, ""); lines.add(i + 1, gone)
+            }
+        }
+        return lines.joinToString("\n")
+    }
+
     /** BASKET.md with [name] marked as looked at and kept on [day], or null if it isn't there. */
     fun kept(text: String, name: String, day: java.time.LocalDate): String? {
         val (at, idea) = basketLines(text).firstOrNull { it.second.name.equals(name, ignoreCase = true) } ?: return null

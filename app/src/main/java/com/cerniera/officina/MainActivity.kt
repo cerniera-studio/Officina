@@ -628,17 +628,38 @@ class MainActivity : Activity() {
                 basketChange(s, "Basket: ${i.name} kept for now (Officina)", "${i.name} kept; its lamp is green again") { Stages.kept(it, i.name, today) }
             })
             s.body.addView(text("Counts as a look: the lamp goes back to green.", 12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), px(14)) })
-            s.body.addView(primary("Into development", filled = false) {
-                basketChange(s, "Basket: ${i.name} into development (Officina)", "${i.name} left the basket for development") { Stages.without(it, i.name) }
-            })
-            s.body.addView(text("Leaves the basket. Start it in a chat; its repo or branch then shows it under Building.", 12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), px(14)) })
+            s.body.addView(primary("Into development", filled = false) { whereBuilt(s, i, today) })
+            s.body.addView(text("Leaves the basket. Next you say where it's being built, so its Bottega card follows it there.", 12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), px(14)) })
             lateinit var drop: TextView
             drop = primary("Drop", filled = false) {
                 if (!dropArmed) { dropArmed = true; drop.text = "Tap again to drop ${i.name}"; drop.setTextColor(Kit.ROSSO); return@primary }
-                basketChange(s, "Basket: ${i.name} dropped (Officina)", "${i.name} dropped") { Stages.without(it, i.name) }
+                basketChange(s, "Basket: ${i.name} dropped (Officina)", "${i.name} dropped") { Stages.leave(it, i.name, today, dropped = true) }
             }
             s.body.addView(drop)
             s.body.addView(text("Leaves the basket for good. The Daily App Ideas won't offer it again once it's recorded as dropped.", 12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), 0) })
+        }
+    }
+
+    /**
+     * Into development, second step (10 Dec 2026): where the idea is being built. The answer goes in its
+     * line under "Left the basket", and the Bottega sync moves or archives its card by it.
+     */
+    private fun whereBuilt(s: Sheet, i: Idea, today: java.time.LocalDate) {
+        s.body.removeAllViews()
+        s.body.addView(text("Where is ${i.name} being built?", 15f, Kit.INK, 500).apply { setPadding(px(4), 0, px(4), px(4)) })
+        s.body.addView(text("Inside one of the apps, its card waits in Building until that app's work is on main, then leaves the board. As its own app, the app's card takes over.",
+            13f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(14)) })
+        s.body.addView(primary("Its own app") {
+            basketChange(s, "Basket: ${i.name} into development as its own app (Officina)", "${i.name} left the basket, as its own app") {
+                Stages.leave(it, i.name, today, dropped = false)
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(10) })
+        benches.filter { !it.retired }.sortedBy { it.title.lowercase() }.forEach { b ->
+            s.body.addView(primary("In ${b.title}", filled = false) {
+                basketChange(s, "Basket: ${i.name} into development in ${b.title} (Officina)", "${i.name} left the basket, into ${b.title}") {
+                    Stages.leave(it, i.name, today, dropped = false, host = b.title)
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(8) })
         }
     }
 

@@ -68,4 +68,20 @@ class StagesTest {
         assertEquals("# Holding basket\n\n## In the basket\n\n- **Faro** (added 2026-11-23; reviewed 2026-12-09): a lamp\n- **Albo** (added 2026-12-04): the register\n",
             Stages.kept(text, "Faro", day("2026-12-09")))
     }
+
+    @Test fun leaveSaysHow() {
+        val text = "# Holding basket\n\n## In the basket\n\n- **Faro** (added 2026-11-23): a lamp\n- **Albo** (added 2026-12-04): the register\n"
+        val d = day("2026-12-10")
+        assertEquals("# Holding basket\n\n## In the basket\n\n- **Albo** (added 2026-12-04): the register\n\n## Left the basket\n\n- **Faro** (dropped 2026-12-10): a lamp\n",
+            Stages.leave(text, "faro", d, dropped = true))
+        assertEquals(null, Stages.leave(text, "Coda", d, dropped = true))
+        // A second departure goes above the first; the basket itself is untouched otherwise
+        val once = Stages.leave(text, "Faro", d, dropped = false, host = "Cielo")!!
+        val twice = Stages.leave(once, "Albo", d, dropped = false)!!
+        assertEquals("# Holding basket\n\n## In the basket\n\n\n## Left the basket\n\n- **Albo** (into development 2026-12-10; own app): the register\n- **Faro** (into development 2026-12-10; in Cielo): a lamp\n", twice)
+        assertEquals(emptyList<Idea>(), Stages.basket(twice))
+        // Under a heading with words of its own
+        val withWords = "## In the basket\n- **Faro**: a lamp\n\n## Left the basket\n\nHow each idea left.\n"
+        assertEquals("## In the basket\n\n## Left the basket\n\nHow each idea left.\n\n- **Faro** (dropped 2026-12-10): a lamp\n", Stages.leave(withWords, "Faro", d, dropped = true))
+    }
 }
