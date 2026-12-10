@@ -17,5 +17,4 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 - **Albo** (added 2026-12-04): the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags
 - **Andatura** (added 2026-12-06; reviewed 2026-12-09): on a heavy day Riserva's gauge shows the pace you're keeping beside your usual one, and the reserve lamp lights in time
 - **Reperto** (added 2026-12-06): escalating an adverse media hit in Indagine saves the article as it stood, with a hash and the time
-- **Approdo** (added 2026-12-07; reviewed 2026-12-09): when the next diary event has a place, Cielo shows the weather there at the event's time, using the place Partenza already finds
 - **Oltremare** (added 2026-12-07; reviewed 2026-12-09): Indagine follows an overseas owner through the Register of Overseas Entities and the free global LEI register, with five new red flags
