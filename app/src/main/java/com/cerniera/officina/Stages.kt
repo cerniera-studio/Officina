@@ -26,10 +26,17 @@ data class Placed(val stage: Stage, val why: String)
  * One idea waiting in the holding basket, with the day it went in and the day Mechack last looked at it
  * and kept it (9 Dec 2026). Either may be missing on a line written without them.
  */
-data class Idea(val name: String, val line: String, val added: java.time.LocalDate? = null, val reviewed: java.time.LocalDate? = null) {
+data class Idea(val name: String, val line: String, val added: java.time.LocalDate? = null, val reviewed: java.time.LocalDate? = null,
+                /** The app it would join ("Indagine"), [NEW_APP] for an app of its own, or null if not yet said (10 Dec 2026). */
+                val home: String? = null) {
     /** The last time the idea was looked at: kept on review, or else put in. */
     val lastLook get() = reviewed ?: added
+
+    companion object { const val NEW_APP = "new app" }
 }
+
+/** How the basket sheet orders its ideas (10 Dec 2026). */
+enum class BasketSort(val label: String) { LAST_LOOK("Last look"), IN_BASKET("Time in basket") }
 
 /**
  * How long an idea has gone without a look (9 Dec 2026), shown with the rack's own lamps. Not a deadline:
@@ -80,7 +87,7 @@ object Stages {
         return (from until end).mapNotNull { i ->
             ITEM.find(lines[i])?.let { m ->
                 val meta = m.groupValues[2]
-                i to Idea(m.groupValues[1].trim(), m.groupValues[3].trim(), date(meta, "added") ?: date(meta, ""), date(meta, "reviewed"))
+                i to Idea(m.groupValues[1].trim(), m.groupValues[3].trim(), date(meta, "added") ?: date(meta, ""), date(meta, "reviewed"), home(meta))
             }
         }
     }
@@ -93,9 +100,17 @@ object Stages {
         return runCatching { java.time.LocalDate.parse(m.groupValues[1]) }.getOrNull()
     }
 
+    /** "for Indagine" names the app an idea would join; "new app" one that would be its own. */
+    private fun home(meta: String): String? {
+        val parts = meta.split(';').map { it.trim() }
+        if (parts.any { it.equals(Idea.NEW_APP, ignoreCase = true) }) return Idea.NEW_APP
+        return parts.firstOrNull { it.startsWith("for ", ignoreCase = true) }?.substring(4)?.trim()?.ifBlank { null }
+    }
+
     /** One idea's line, as BASKET.md writes it. */
     fun line(i: Idea): String {
-        val meta = listOfNotNull(i.added?.let { "added $it" }, i.reviewed?.let { "reviewed $it" }).joinToString("; ")
+        val meta = listOfNotNull(i.added?.let { "added $it" }, i.reviewed?.let { "reviewed $it" },
+            i.home?.let { if (it == Idea.NEW_APP) it else "for $it" }).joinToString("; ")
         return "- **${i.name}**" + (if (meta.isEmpty()) "" else " ($meta)") + ": " + i.line
     }
 
@@ -115,6 +130,29 @@ object Stages {
 
     /** The basket in the order to look at it: longest without a look first, undated last. */
     fun byAge(ideas: List<Idea>): List<Idea> = ideas.sortedWith(compareBy(nullsLast()) { it.lastLook })
+
+    /** Days since the idea went into the basket, or null without a date. */
+    fun inBasket(i: Idea, today: java.time.LocalDate): Long? = i.added?.let { java.time.temporal.ChronoUnit.DAYS.between(it, today).coerceAtLeast(0) }
+
+    /** The basket in either order: by last look, or longest in the basket first (undated last either way). */
+    fun sorted(ideas: List<Idea>, by: BasketSort): List<Idea> = when (by) {
+        BasketSort.LAST_LOOK -> byAge(ideas)
+        BasketSort.IN_BASKET -> ideas.sortedWith(compareBy<Idea, java.time.LocalDate?>(nullsLast()) { it.added }.thenBy(nullsLast()) { it.lastLook })
+    }
+
+    /** The heading an idea is grouped under: the app it would join, "New apps", or "Not yet placed". */
+    fun group(i: Idea): String = when (i.home) {
+        null -> "Not yet placed"
+        Idea.NEW_APP -> "New apps"
+        else -> i.home
+    }
+
+    /**
+     * The ideas grouped by the app they would join, in [by] order: the group holding the first idea
+     * comes first, and so on, so the order still reads top to bottom.
+     */
+    fun grouped(ideas: List<Idea>, by: BasketSort): List<Pair<String, List<Idea>>> =
+        sorted(ideas, by).groupBy { group(it) }.toList()
 
     /** BASKET.md without [name]'s line, or null if it isn't there. */
     fun without(text: String, name: String): String? {
