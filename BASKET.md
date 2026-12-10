@@ -11,7 +11,6 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 - **Faro** (added 2026-11-23; reviewed 2026-12-09): a lamp on each partner's phone, lit by a gesture: one flash "thinking of you", two "thank you", steady "home safe"
 - **Cucitura** (added 2026-11-23; reviewed 2026-12-09): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
 - **Gazzetta** (added 2026-11-26; reviewed 2026-12-09): each new FCA final notice and OFSI penalty as a casebook of failed controls
-- **Albo** (added 2026-12-04): the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags
 - **Oltremare** (added 2026-12-07; reviewed 2026-12-09): Indagine follows an overseas owner through the Register of Overseas Entities and the free global LEI register, with five new red flags
 
 ## Left the basket
@@ -29,3 +28,4 @@ How each idea left, newest first. Read by the Bottega sync (and by the Daily App
 - **In macchina** (dropped 2026-12-09): Nodo reminders that come due when the phone connects to the car's Bluetooth, or a few minutes after it disconnects
 - **Vaglio** (dropped 2026-12-09): while the phone is unfolded only people get through; everything else arrives as one summary when it folds
 - **Lettore** (dropped 2026-12-09): Dorso reads the piece aloud; folded, the jacket on the cover becomes the player; unfolded, the page follows the voice
+- **Albo** (into development 2026-12-10; in Indagine): the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags
