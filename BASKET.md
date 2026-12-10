@@ -15,6 +15,5 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 - **Diurno** (added 2026-11-29; reviewed 2026-12-09): Sveglia's stand by day, the sun at its real height and the day's next things rising towards it
 - **Fino in fondo** (added 2026-12-04; reviewed 2026-12-09): Collaudo scrolls every list to the end in each screen shape and checks each screenful, not just what shows at rest
 - **Albo** (added 2026-12-04): the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags
-- **Andatura** (added 2026-12-06; reviewed 2026-12-09): on a heavy day Riserva's gauge shows the pace you're keeping beside your usual one, and the reserve lamp lights in time
 - **Reperto** (added 2026-12-06): escalating an adverse media hit in Indagine saves the article as it stood, with a hash and the time
 - **Oltremare** (added 2026-12-07; reviewed 2026-12-09): Indagine follows an overseas owner through the Register of Overseas Entities and the free global LEI register, with five new red flags
