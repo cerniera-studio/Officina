@@ -12,13 +12,13 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 - **Cucitura** (added 2026-11-23; reviewed 2026-12-09; for Fold Taskbar): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
 - **Gazzetta** (added 2026-11-26; reviewed 2026-12-09; new app): each new FCA final notice and OFSI penalty as a casebook of failed controls
 - **Albo** (added 2026-12-04; for Indagine): the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags
-- **Reperto** (added 2026-12-06; for Indagine): escalating an adverse media hit in Indagine saves the article as it stood, with a hash and the time
 - **Oltremare** (added 2026-12-07; reviewed 2026-12-09; for Indagine): Indagine follows an overseas owner through the Register of Overseas Entities and the free global LEI register, with five new red flags
 
 ## Left the basket
 
 How each idea left, newest first. Read by the Bottega sync (and by the Daily App Ideas task, which doesn't offer a dropped idea again).
 
+- **Reperto** (into development 2026-12-10; in Indagine): escalating an adverse media hit saves the article as it stood, with a hash and the time
 - **Approdo** (into development 2026-12-10; in Cielo): when the next diary event has a place, Cielo shows the weather there at the event's time, using the place Partenza already finds
 - **Diurno** (into development 2026-12-10; in Sveglia): Sveglia's stand by day, the sun at its real height and the day's next things rising towards it
 - **Stemma** (into development 2026-12-10; own app): Cerniera's icon style for every app on the phone, in place of the current icon pack
