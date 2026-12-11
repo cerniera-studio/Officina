@@ -10,13 +10,13 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 
 - **Faro** (added 2026-11-23; reviewed 2026-12-09; new app): a lamp on each partner's phone, lit by a gesture: one flash "thinking of you", two "thank you", steady "home safe"
 - **Cucitura** (added 2026-11-23; reviewed 2026-12-09; for Fold Taskbar): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
-- **Gazzetta** (added 2026-11-26; reviewed 2026-12-09; new app): each new FCA final notice and OFSI penalty as a casebook of failed controls
-- **Oltremare** (added 2026-12-07; reviewed 2026-12-09; for Indagine): Indagine follows an overseas owner through the Register of Overseas Entities and the free global LEI register, with five new red flags
 
 ## Left the basket
 
 How each idea left, newest first. Read by the Bottega sync (and by the Daily App Ideas task, which doesn't offer a dropped idea again).
 
+- **Gazzetta** (into development 2026-12-10; in Indagine): each new FCA final notice and OFSI penalty as a casebook of failed controls
+- **Oltremare** (into development 2026-12-10; in Indagine): Indagine follows an overseas owner through the Register of Overseas Entities and the free global LEI register, with five new red flags
 - **Albo** (into development 2026-12-10; in Indagine): the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags
 - **Reperto** (into development 2026-12-10; in Indagine): escalating an adverse media hit saves the article as it stood, with a hash and the time
 - **Approdo** (into development 2026-12-10; in Cielo): when the next diary event has a place, Cielo shows the weather there at the event's time, using the place Partenza already finds
