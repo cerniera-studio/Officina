@@ -10,6 +10,7 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 
 - **Faro** (added 2026-11-23; reviewed 2026-12-09; new app): a lamp on each partner's phone, lit by a gesture: one flash "thinking of you", two "thank you", steady "home safe"
 - **Cucitura** (added 2026-11-23; reviewed 2026-12-09; for Fold Taskbar): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
+- **Istanza** (added 2026-12-11; for Indagine): Gazette corporate insolvency notices, winding-up petitions first, in every dossier and the watchlist; a petition is advertised before the Companies House register changes, needs no key, and fetching the whole day's notices means no company you're looking at leaves the phone
 
 ## Left the basket
 
