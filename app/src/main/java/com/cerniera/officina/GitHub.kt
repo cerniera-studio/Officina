@@ -236,6 +236,106 @@ object GitHub {
     }
 
     private fun time(iso: String): Long = runCatching { java.time.Instant.parse(iso).toEpochMilli() }.getOrDefault(0L)
+
+    // ---- Telaio: the Kit each app is built on (11 Dec 2026) ---------------------------------------
+
+    /** The Kit commit an app's main pins, or null when the app has no `kit` submodule. */
+    fun kitPin(c: Context, repo: String): String? {
+        val body = get(c, "/repos/${slug(repo)}/contents/kit?ref=main") ?: return null
+        // A folder named kit (not a submodule) answers with a list: that isn't the Kit
+        val o = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        return o.optString("sha").takeIf { o.optString("type") == "submodule" && it.length == 40 }
+    }
+
+    /** Kit main's newest commit. */
+    fun kitMain(c: Context): String? =
+        get(c, "/repos/$ORG/${Telaio.KIT}/branches/main")?.let { JSONObject(it).optJSONObject("commit")?.optString("sha") }?.takeIf { it.length == 40 }
+
+    /** How a pin stands against Kit main, with what it is missing in plain words. */
+    fun weave(c: Context, pin: String, main: String): Telaio.Weave {
+        if (pin == main) return Telaio.Weave(pin)
+        // 404: the Kit has no such commit. Anything else (offline, the limit) throws, and the last answer stands.
+        val body = get(c, "/repos/$ORG/${Telaio.KIT}/compare/$pin...$main") ?: return Telaio.Weave(pin, unknown = true)
+        val o = JSONObject(body)
+        val a = o.optJSONArray("commits") ?: JSONArray()
+        val commits = (0 until a.length()).map { a.getJSONObject(it) }.map { j ->
+            val ps = j.optJSONArray("parents") ?: JSONArray()
+            Telaio.Commit(j.getString("sha"), (0 until ps.length()).map { ps.getJSONObject(it).getString("sha") },
+                j.optJSONObject("commit")?.optString("message").orEmpty())
+        }
+        // compare base...head: ahead_by is what main has that the pin hasn't
+        return Telaio.Weave(pin, behind = o.optInt("ahead_by"), ahead = o.optInt("behind_by"), missing = Telaio.mainline(commits, main))
+    }
+
+    /** The runs on one commit, as (workflow name, status, conclusion). */
+    fun runsOn(c: Context, repo: String, sha: String): List<Triple<String, String, String?>> {
+        val path = "/repos/${slug(repo)}/actions/runs?head_sha=$sha&per_page=20"
+        cacheFile(c, path).delete()
+        val a = JSONObject(get(c, path) ?: return emptyList()).optJSONArray("workflow_runs") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }.map {
+            Triple(it.optString("name"), it.optString("status"), it.optString("conclusion").takeIf { s -> s.isNotBlank() && s != "null" })
+        }
+    }
+
+    /**
+     * Brings an app's Kit up to [kitMain] on a branch of its own: one commit on top of the app's main,
+     * changing only the `kit` pin. The app's CI then builds and tests it there. Needs Contents write.
+     */
+    fun liftKit(c: Context, repo: String, kitMain: String): Telaio.Lift {
+        val branch = Telaio.branch(kitMain)
+        val ref = JSONObject(send(c, repo, "GET", "/repos/${slug(repo)}/git/ref/heads/main", null).second)
+        val main = ref.getJSONObject("object").getString("sha")
+        val tree = JSONObject(send(c, repo, "GET", "/repos/${slug(repo)}/git/commits/$main", null).second).getJSONObject("tree").getString("sha")
+        val entry = JSONObject().put("path", "kit").put("mode", "160000").put("type", "commit").put("sha", kitMain)
+        val newTree = JSONObject(send(c, repo, "POST", "/repos/${slug(repo)}/git/trees",
+            JSONObject().put("base_tree", tree).put("tree", JSONArray().put(entry))).second).getString("sha")
+        val message = "Kit up to ${kitMain.take(7)}, Kit main (Telaio, in Officina)"
+        val commit = JSONObject(send(c, repo, "POST", "/repos/${slug(repo)}/git/commits",
+            JSONObject().put("message", message).put("tree", newTree).put("parents", JSONArray().put(main))).second).getString("sha")
+        val made = send(c, repo, "POST", "/repos/${slug(repo)}/git/refs", JSONObject().put("ref", "refs/heads/$branch").put("sha", commit), ok = setOf(201, 422))
+        // 422: the branch is already there (a second tap, or another phone). Its own head is the one to watch.
+        val head = if (made.first == 422)
+            JSONObject(send(c, repo, "GET", "/repos/${slug(repo)}/git/ref/heads/$branch", null).second).getJSONObject("object").getString("sha")
+        else commit
+        return Telaio.Lift(repo, branch, head, kitMain, System.currentTimeMillis())
+    }
+
+    /** Merges a lift's branch into main once it is green, then removes the branch. Returns main's new commit. */
+    fun landKit(c: Context, l: Telaio.Lift): String? {
+        val r = send(c, l.repo, "POST", "/repos/${slug(l.repo)}/merges",
+            JSONObject().put("base", "main").put("head", l.branch).put("commit_message", "Merge ${l.branch}: Kit up to ${l.kit.take(7)} (Telaio, green on the branch)"),
+            ok = setOf(201, 204, 409))
+        if (r.first == 409) throw java.io.IOException("main changed the Kit meanwhile, so ${l.branch} no longer merges; it is left on the branch")
+        runCatching { send(c, l.repo, "DELETE", "/repos/${slug(l.repo)}/git/refs/heads/${l.branch}", null, ok = setOf(204, 422, 404)) }
+        // The next read must see main's new pin
+        cacheFile(c, "/repos/${slug(l.repo)}/contents/kit?ref=main").delete()
+        return if (r.first == 201) JSONObject(r.second).optString("sha").takeIf { it.isNotBlank() } else null
+    }
+
+    /** A request that needs the token: any method, a JSON body, and the codes counted as success. */
+    private fun send(c: Context, repo: String, method: String, path: String, body: JSONObject?, ok: Set<Int> = setOf(200, 201)): Pair<Int, String> {
+        val token = Token.get(c, owner(repo)) ?: throw IllegalStateException("Add the GitHub token in Settings first")
+        val conn = (URL(API + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 12_000; readTimeout = 20_000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("User-Agent", "Cerniera-Officina")
+            if (body != null) { doOutput = true; setRequestProperty("Content-Type", "application/json") }
+        }
+        try {
+            body?.let { b -> conn.outputStream.use { it.write(b.toString().toByteArray()) } }
+            val code = conn.responseCode
+            val text = runCatching { (if (code < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() }.getOrNull().orEmpty()
+            if (code in ok) return code to text
+            throw java.io.IOException(when (code) {
+                401 -> "GitHub didn't accept the token"
+                403, 404 -> "the token can't write to $repo (needs Contents: Read and write)"
+                else -> "GitHub answered $code"
+            })
+        } finally { conn.disconnect() }
+    }
 }
 
 /**

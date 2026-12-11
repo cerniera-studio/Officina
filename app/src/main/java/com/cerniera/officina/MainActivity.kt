@@ -43,7 +43,9 @@ class OfficinaApp : Application() {
 
 /** One app on the rack: its repo, its builds, its last run, its checklist and its package name. */
 data class Bench(val repo: String, val title: String, val appId: String?, val releases: List<Release>, val run: Run?, val checks: ChecksFile?, val retired: Boolean,
-                 val pulls: List<String> = emptyList()) {
+                 val pulls: List<String> = emptyList(),
+                 /** The Kit commit main pins (Telaio), null with no Kit; [kitKnown] false until it has been read. */
+                 val kit: String? = null, val kitKnown: Boolean = false) {
     val newest get() = releases.firstOrNull()
     val onMain get() = releases.firstOrNull { !it.prerelease }
 }
@@ -59,8 +61,14 @@ class MainActivity : Activity() {
     private var basket: List<Idea> = emptyList()
     /** The studio's site, by repo name in lower case: what the public sees of each app. */
     private var site: Map<String, SiteApp> = emptyMap()
+    /** Telaio: Kit main's newest commit, and where each app's Kit stands against it, by repo. */
+    private var kitMain: String? = null
+    private var weaves: Map<String, Telaio.Weave> = emptyMap()
+    private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
     private var error: String? = null
     private var loading = false
+    /** Telaio's answer from the read in progress, handed to the UI thread with the rest. */
+    @Volatile private var kitNext: Pair<String?, Map<String, Telaio.Weave>>? = null
     private var loadedAt = 0L
     private var chosen: String? = null
     private var sheet: Sheet? = null
@@ -95,6 +103,20 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (System.currentTimeMillis() - loadedAt > 120_000) load() else render()
+        ticker.removeCallbacks(watchLifts); ticker.postDelayed(watchLifts, LIFT_WATCH_MS)
+    }
+
+    override fun onPause() { super.onPause(); ticker.removeCallbacks(watchLifts) }
+
+    /** While a bring-up's runs go, its lamp is watched every 90 s with the app open (a few requests each). */
+    private val watchLifts: Runnable = object : Runnable {
+        override fun run() {
+            if (Telaio.lifts(this@MainActivity).any { it.outcome == null } && !loading) io.execute {
+                val landed = runCatching { landLifts() }.getOrDefault(false)
+                runOnUiThread { if (!isDestroyed) { if (landed) { loadedAt = 0; load() } else render() } }
+            }
+            ticker.postDelayed(this, LIFT_WATCH_MS)
+        }
     }
 
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); Kit.follow(this); sheet = null; render() }
@@ -106,6 +128,8 @@ class MainActivity : Activity() {
         loading = true; render()
         io.execute {
             val result = runCatching {
+                // Telaio's bring-ups first: one that went green is merged before the rack reads main's pins
+                landLifts()
                 val retired = RETIRED
                 // The site is read alongside: GitHub Pages, so it costs nothing against the hourly limit
                 val onSite = io.submit<Map<String, SiteApp>> { Site.read(this) }
@@ -120,9 +144,14 @@ class MainActivity : Activity() {
                         val read = {
                             val releases = GitHub.releases(this, name)
                             if (releases.isEmpty()) null
-                            else Bench(name, title(name, site), GitHub.appId(this, name), releases, runCatching { GitHub.latestRun(this, name) }.getOrNull(),
-                                runCatching { GitHub.checks(this, name) }.getOrNull(), name.lowercase() in retired,
-                                runCatching { GitHub.pulls(this, name) }.getOrDefault(emptyList()))
+                            else {
+                                // The Kit pin: failing to read it keeps the last one known
+                                val pin = runCatching { GitHub.kitPin(this, name) }
+                                Bench(name, title(name, site), GitHub.appId(this, name), releases, runCatching { GitHub.latestRun(this, name) }.getOrNull(),
+                                    runCatching { GitHub.checks(this, name) }.getOrNull(), name.lowercase() in retired,
+                                    runCatching { GitHub.pulls(this, name) }.getOrDefault(emptyList()),
+                                    pin.getOrElse { known[name]?.kit }, pin.isSuccess || known[name]?.kitKnown == true)
+                            }
                         }
                         // One app failing to read keeps what was last known of it, never sinks the rest
                         runCatching {
@@ -132,11 +161,27 @@ class MainActivity : Activity() {
                         }.getOrElse { known[name] }
                     }
                 }.mapNotNull { it.get() }.sortedByDescending { it.newest?.published ?: 0L }
+                // Telaio: Kit main, then one comparison per pin in use (most apps share a pin)
+                val main = runCatching { GitHub.kitMain(this) }.getOrNull() ?: kitMain
+                val woven = HashMap<String, Telaio.Weave>()
+                if (main != null) {
+                    val byPin = HashMap<String, Telaio.Weave?>()
+                    rack.filter { it.kitKnown }.forEach { b ->
+                        val pin = b.kit
+                        val w = if (pin == null) Telaio.Weave(null)
+                            else byPin.getOrPut(pin) { runCatching { GitHub.weave(this, pin, main) }.getOrNull() }
+                                // Couldn't compare now: the last answer for this app stands, if it was for this pin
+                                ?: weaves[b.repo]?.takeIf { it.pin == pin }
+                        if (w != null) woven[b.repo] = w
+                    }
+                }
+                kitNext = main to woven
                 // The basket failing to read keeps the last one known, never sinks the rack
                 Triple(rack, runCatching { GitHub.basket(this) }.getOrDefault(basket), runCatching { onSite.get() }.getOrDefault(site))
             }
             runOnUiThread {
                 loading = false
+                kitNext?.let { (m, w) -> kitMain = m; weaves = w }; kitNext = null
                 result.onSuccess { (b, k, w) -> site = w; benches = b.map { it.copy(title = title(it.repo, w)) }; basket = k; error = null; if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
                     .onFailure { e -> error = if (e is GitHub.Limited || e.cause is GitHub.Limited) limitWords((e as? GitHub.Limited ?: e.cause as GitHub.Limited).resetAt) else (e.message ?: "Couldn't reach GitHub") }
                 if (!isDestroyed) render()
@@ -194,6 +239,10 @@ class MainActivity : Activity() {
         screen.section("Workshop", Tier.APP)
         val stages = workshop()
         screen.add(stages)
+        // Telaio (11 Dec 2026): the Kit each app is built on, beside where each app stands
+        screen.section("Telaio", Tier.APP)
+        val frame = telaio()
+        screen.add(frame)
         screen.section("The rack", Tier.APP)
         // Tagliando's morning line: what was updated overnight, for the day after (5 Dec 2026)
         Tagliando.line(Tagliando.last(this))?.let { line ->
@@ -218,7 +267,7 @@ class MainActivity : Activity() {
         val panes = Panes(this, screen)
         if (!wide()) {
             content.addView(screen.root)
-            panes.record(screen.root, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "rack" to rack, "first-app" to rack.getChildAt(0)))
+            panes.record(screen.root, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0)))
             return
         }
         // Wide: the rack, and beside it the chosen app's bench, each scrolling on its own
@@ -236,7 +285,7 @@ class MainActivity : Activity() {
         if (pick != null) bench(pick, bench) else bench.addView(text(if (loading) "Reading the studio…" else "Nothing to show yet.", 15f, Kit.MUTED))
         row.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(bench) }, LinearLayout.LayoutParams(0, -1, 1f))
         content.addView(row)
-        panes.record(row, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "rack" to rack, "first-app" to rack.getChildAt(0), "bench" to bench))
+        panes.record(row, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0), "bench" to bench))
     }
 
     /** The rack: one row per app, newest build first, each with the lamp of its last run. */
@@ -261,6 +310,7 @@ class MainActivity : Activity() {
                 if (have != null && (ready || onPhone?.prerelease == true))
                     append("\nOn the phone: build $have" + (onPhone?.takeIf { it.prerelease }?.let { ", ${origin(it)}" } ?: ""))
                 checksLeft(b)?.let { if (it > 0) append("\n$it still to see on the Fold") }
+                Telaio.rackLine(weaves[b.repo])?.let { append("\n$it") }
             }
             val r = Row(this, b.title, sub, end) { choose(b) }
             r.subView.text = flagBranches(sub)
@@ -342,6 +392,7 @@ class MainActivity : Activity() {
             })
         }
         into.addView(builds)
+        kitBench(b, into)
         b.newest?.body?.takeIf { it.isNotBlank() }?.let { notes ->
             into.addView(Fold(this, "Release notes", b.newest!!.name).apply { body.addView(text(notes.trim(), 13.5f, Kit.MUTED)) },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
@@ -745,6 +796,147 @@ class MainActivity : Activity() {
         }
     }
 
+    // ---- Telaio: the Kit each app is built on (11 Dec 2026) -----------------------------------------
+
+    /** The Telaio row: Kit main, and which apps stand on it, behind it, or off it. A tap lists them. */
+    private fun telaio(): LinearLayout {
+        val card = Card(this)
+        val list = shown()
+        val pairs = list.map { it.title to weaves[it.repo] }
+        val behind = list.count { weaves[it.repo]?.let { w -> w.onKit && !w.current } == true }
+        val title = kitMain?.let { "Kit main ${it.take(7)}" } ?: "Kit main"
+        val sub = when {
+            kitMain == null && loading -> "Reading the Kit…"
+            kitMain == null -> "The Kit couldn't be read yet"
+            else -> Telaio.summary(pairs) + liftWords()
+        }
+        val row = if (weaves.isEmpty()) Row(this, title, sub)
+            else Row(this, title, sub, endValue((if (behind == 0) "All current" else "$behind behind") + "  ›", if (behind == 0) Kit.MUTED else Kit.CHAMPAGNE)) { telaioSheet() }
+        row.subView.text = liftFlags(sub)
+        card.row(row)
+        return card
+    }
+
+    /** Bring-ups under way or just finished, one line each, for the Telaio row. */
+    private fun liftWords(): String = Telaio.lifts(this).mapNotNull { l ->
+        val name = benches.firstOrNull { it.repo == l.repo }?.title ?: title(l.repo)
+        when {
+            l.outcome == null -> "\n$name: being brought up, checks running on ${l.branch}"
+            l.failed -> "\n$name: ${l.outcome}"
+            else -> null
+        }
+    }.joinToString("")
+
+    /** "…left on the branch" lines in amber. */
+    private fun liftFlags(s: String): CharSequence {
+        val out = android.text.SpannableString(s)
+        Regex("[^\n]*left on the branch[^\n]*").findAll(s).forEach { m ->
+            out.setSpan(android.text.style.ForegroundColorSpan(Kit.WARN), m.range.first, m.range.last + 1, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return out
+    }
+
+    /** Every app with its Kit: furthest behind first. A tap opens the app's bench; the end brings it up. */
+    private fun telaioSheet() {
+        sheet = Sheet.show(this, "Telaio", onClose = { sheet = null; render() }) { s ->
+            s.body.addView(text("The Kit commit each app's main is built on, against Kit main (${kitMain?.take(7) ?: "unknown"}). " +
+                "Bringing an app up moves only its Kit pin, on a branch of its own; once its build and tests pass there, Officina merges it into main.",
+                13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(12)) })
+            val card = Card(this)
+            shown().sortedWith(compareByDescending<Bench> { weaves[it.repo]?.behind ?: -1 }.thenBy { it.title.lowercase() }).forEach { b ->
+                val w = weaves[b.repo]
+                val l = Telaio.lift(this, b.repo)
+                val sub = Telaio.state(w) + liftLine(l) + (w?.missing?.takeIf { it.isNotEmpty() && w.behind > 0 }?.let {
+                    "\nHasn't got: " + it.take(2).joinToString("; ") + if (it.size > 2) "; and ${it.size - 2} more" else ""
+                } ?: "")
+                val can = w?.canBringUp == true && l == null && Token.get(this, GitHub.owner(b.repo)) != null
+                val end = when {
+                    can -> endValue("Bring up  ›", Kit.CHAMPAGNE).apply { setOnClickListener { bringUp(b) } }
+                    w?.current == true -> endValue("Current", Kit.MUTED)
+                    else -> endValue("›", Kit.CHAMPAGNE)
+                }
+                card.row(Row(this, b.title, sub, end) { s.dismiss(); choose(b) }.apply { subView.text = liftFlags(sub) })
+            }
+            s.body.addView(card)
+            if (Token.get(this) == null) s.body.addView(text("Add the GitHub token in Settings, with Contents: Read and write, to bring apps up from here.",
+                13.5f, Kit.WARN).apply { setPadding(px(4), px(12), px(4), 0) })
+        }
+    }
+
+    private fun liftLine(l: Telaio.Lift?): String = when {
+        l == null -> ""
+        l.outcome == null -> "\nBeing brought up to ${l.kit.take(7)}: checks running on ${l.branch}, ${ago(l.at)}"
+        else -> "\n" + l.outcome
+    }
+
+    /** The bench's Kit card: the pin, what it hasn't got, and the one tap to bring it up. */
+    private fun kitBench(b: Bench, into: LinearLayout) {
+        val w = weaves[b.repo]
+        if (w == null && !b.kitKnown) return
+        into.addView(eyebrow("Kit").apply { setPadding(px(4), px(14), 0, px(10)) })
+        val card = Card(this)
+        val l = Telaio.lift(this, b.repo)
+        val sub = Telaio.state(w) + liftLine(l)
+        card.row(Row(this, "Built on", sub).apply { subView.text = liftFlags(sub) })
+        into.addView(card)
+        w?.missing?.takeIf { it.isNotEmpty() && w.behind > 0 }?.let { list ->
+            into.addView(Fold(this, "What it hasn't got", if (list.size == 1) "1 change on Kit main" else "${list.size} changes on Kit main").apply {
+                body.addView(text(list.joinToString("\n") { "· $it" }, 13.5f, Kit.MUTED))
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10) })
+        }
+        when {
+            w?.canBringUp != true -> {}
+            l != null -> {}
+            Token.get(this, GitHub.owner(b.repo)) == null -> into.addView(text("Add the GitHub token in Settings, with Contents: Read and write, to bring it up from here.",
+                13.5f, Kit.WARN).apply { setPadding(px(4), px(10), px(4), 0) })
+            else -> {
+                into.addView(primary("Bring up to Kit main") { bringUp(b) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
+                into.addView(text("Moves only the Kit pin, on a branch. Merged into main once its build and tests pass there; a red run leaves it on the branch.",
+                    12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), 0) })
+            }
+        }
+    }
+
+    /** One tap: a branch with the Kit pin moved to Kit main. The watch merges it when green. */
+    private fun bringUp(b: Bench) {
+        val main = kitMain ?: return
+        if (Telaio.lift(this, b.repo) != null) return
+        toastLine("Bringing ${b.title} up to Kit main")
+        io.execute {
+            val r = runCatching { GitHub.liftKit(this, b.repo, main) }
+            r.onSuccess { Telaio.keep(this, it) }
+            runOnUiThread {
+                toastLine(r.fold({ "${b.title}: checks running on ${it.branch}" }, { "Not started: ${it.message}" }))
+                sheet?.dismiss(); if (!isDestroyed) render()
+            }
+        }
+    }
+
+    /**
+     * Each bring-up under way: merged into main once every run on its commit is green, held on its
+     * branch if one is red. A finished one is forgotten once main's pin is the one it brought. Runs on io.
+     * Returns true when something reached main.
+     */
+    private fun landLifts(): Boolean {
+        var landed = false
+        Telaio.lifts(this).forEach { l ->
+            if (l.outcome != null) {
+                // Done: forget it once main's pin shows it (or a day on, whatever happened)
+                if (weaves[l.repo]?.pin == l.kit || System.currentTimeMillis() - l.at > 24 * 3600_000L) Telaio.forget(this, l.repo)
+                return@forEach
+            }
+            val runs = runCatching { GitHub.runsOn(this, l.repo, l.commit) }.getOrNull() ?: return@forEach
+            when (Telaio.next(runs)) {
+                Telaio.Next.WAIT -> {}
+                Telaio.Next.FAILED -> Telaio.keep(this, l.copy(outcome = "A run failed on ${l.branch}, so the Kit change is left on the branch. Main is unchanged.", failed = true))
+                Telaio.Next.MERGE -> runCatching { GitHub.landKit(this, l) }.fold(
+                    { sha -> landed = true; Telaio.keep(this, l.copy(outcome = "Brought up to ${l.kit.take(7)}: on main" + (sha?.let { " as ${it.take(7)}" } ?: "") + "; main's build follows")) },
+                    { e -> Telaio.keep(this, l.copy(outcome = "Green, but not merged: ${e.message}", failed = true)) })
+            }
+        }
+        return landed
+    }
+
     // ---- Settings, at the foot ---------------------------------------------------------------
 
     private fun settings(screen: Screen) {
@@ -813,10 +1005,13 @@ class MainActivity : Activity() {
         /** The app's own name as the site gives it ("Fold Widgets"), else one made from the repo's. */
         fun title(repo: String, site: Map<String, SiteApp>) = site[repo.lowercase()]?.name?.takeIf { it.isNotBlank() } ?: title(repo)
 
+        const val LIFT_WATCH_MS = 90_000L
+
         val NOTES = listOf(
             "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
             "The holding basket" to "Up to 13 undecided ideas, grouped by the app each would join (or New apps). Each shows two figures: how long it has been in the basket, and when you last looked at it. The lamp follows the second: green under 7 days, amber 7 to 13, rosso 14 or more and ready for a decision. Order them by last look or by time in the basket with the switch at the top. Tap an idea to keep it for now (the lamp goes back to green), send it into development, or drop it; the change is saved to BASKET.md on main, so it needs the token with Contents write. At 13 the basket is full: one idea leaves before another goes in.",
             "Tagliando" to "While the Fold is charging, resting and on Wi-Fi, Officina installs each app's newest green build from main: only builds from main whose run passed, only for apps already on the phone, and never an older build than the phone has. Branch builds are never installed overnight. Sveglia is left alone when an alarm is due within two hours, and Officina updates itself last. In the morning one line above the rack says what was updated; Settings has the full account and the switch.",
+            "Telaio" to "The Kit each app is built on: the Kit commit its main pins, and how many commits that is behind Kit main. Tap the row for every app, furthest behind first; an app's bench lists, in plain words, each change on Kit main it hasn't got. Bring up moves only the app's Kit pin to Kit main, on a branch named telaio-kit-…; the app's own build and tests run there, and once every run is green Officina merges it into main (checked every 90 seconds while Officina is open) and removes the branch. A red run leaves it on the branch and main untouched. An app pinned to a Kit commit not yet on Kit main can't be brought up with one tap: that Kit change goes into Kit main first. Needs the token with Contents: Read and write.",
             "Reading again" to "Officina reads the studio when you open it, and again after two minutes away. Tap the pill at the top to read it now.",
             "The rack" to "The apps stand in one rack. The newest build comes forward to the top and the rest settle back beneath it; a build you haven't looked at carries a champagne dot.",
             "Main or branch" to "Every build says where it came from. \"main\" is the real app. A build still on a branch says so in amber, with main's newest build beneath it, so a change that only looks finished on the phone can't pass for one that is.",

@@ -15,6 +15,10 @@ adb shell input swipe 540 700 540 1900 300; sleep 1
 for st in "Building" "Polish" "Shipped"; do tap_text "$st"; sleep 3; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   if adb shell cat /sdcard/ui.xml | grep -q "Being built or reworked\|Built; refining on the Fold\|Merged and living on the Fold"; then shot "workshop-$st"; adb shell input keyevent KEYCODE_BACK; sleep 2; break; fi; done
 tap_text "Holding basket"; sleep 3; shot workshop-basket; adb shell input keyevent KEYCODE_BACK; sleep 2
+# Telaio: the Kit row ("Kit main 1a2b3c4") and its sheet, every app with its Kit
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+kb=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -F 'text="Kit main' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+if [ -n "$kb" ]; then set -- $kb; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 3; shot telaio; adb shell input keyevent KEYCODE_BACK; sleep 2; fi
 adb shell input swipe 540 1700 540 900 300; sleep 1   # the rack now stands below the Workshop
 tap_text "Sveglia"; sleep 8; shot bench-sveglia
 adb shell input swipe 540 1900 540 700 300; sleep 3; shot bench-sveglia-lower
