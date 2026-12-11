@@ -84,4 +84,19 @@ class StagesTest {
         val withWords = "## In the basket\n- **Faro**: a lamp\n\n## Left the basket\n\nHow each idea left.\n"
         assertEquals("## In the basket\n\n## Left the basket\n\nHow each idea left.\n\n- **Faro** (dropped 2026-12-10): a lamp\n", Stages.leave(withWords, "Faro", d, dropped = true))
     }
+
+    @Test fun homesAndGroups() {
+        val text = "## In the basket\n- **Faro** (added 2026-11-23; reviewed 2026-12-09; new app): a lamp\n- **Albo** (added 2026-12-04; for Indagine): the register\n" +
+            "- **Reperto** (added 2026-12-06; for Indagine): evidence\n- **Cucitura** (added 2026-11-23; reviewed 2026-12-09; for Fold Taskbar): the seam\n- **Bare**: no bracket\n"
+        val ideas = Stages.basket(text)
+        assertEquals(listOf(Idea.NEW_APP, "Indagine", "Indagine", "Fold Taskbar", null), ideas.map { it.home })
+        // By last look: Albo (4 Dec) and Reperto (6 Dec) before the two kept on 9 Dec
+        assertEquals(listOf("Indagine" to listOf("Albo", "Reperto"), "New apps" to listOf("Faro"), "Fold Taskbar" to listOf("Cucitura"), "Not yet placed" to listOf("Bare")),
+            Stages.grouped(ideas, BasketSort.LAST_LOOK).map { (g, l) -> g to l.map { it.name } })
+        // By time in the basket: Faro and Cucitura went in first
+        assertEquals(listOf("Faro", "Cucitura", "Albo", "Reperto", "Bare"), Stages.sorted(ideas, BasketSort.IN_BASKET).map { it.name })
+        assertEquals(17L, Stages.inBasket(ideas[0], day("2026-12-10")))
+        // Keeping keeps the home
+        assertEquals(true, Stages.kept(text, "Albo", day("2026-12-10"))!!.contains("- **Albo** (added 2026-12-04; reviewed 2026-12-10; for Indagine): the register"))
+    }
 }

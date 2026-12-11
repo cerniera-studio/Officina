@@ -2,21 +2,22 @@
 
 Ideas Mechack is undecided on: re-review before building. Officina's Workshop reads this file, and the Bottega board's sync keeps a card in the Holding basket column for each one.
 
-Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): what it is`. When Mechack looks at an idea and keeps it, the bracket gains `; reviewed YYYY-MM-DD`. When an idea goes into development or is dropped, move its line to **Left the basket** at the foot and say how, in its bracket: `(dropped YYYY-MM-DD)`, `(into development YYYY-MM-DD; in App)` when it is built inside another app, or `(into development YYYY-MM-DD; own app)`. The Bottega sync reads that line: a dropped idea's card is archived; one built in another app moves to Building, and is archived once that app's work is on main; one that becomes its own app is carried by the app's card. Officina does all of this from the idea's sheet.
+Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): what it is`. When Mechack looks at an idea and keeps it, the bracket gains `; reviewed YYYY-MM-DD`. The bracket also says where the idea would live: `; for App` (e.g. `for Indagine`) when it would join an existing app, or `; new app`. Officina groups the basket by it. When an idea goes into development or is dropped, move its line to **Left the basket** at the foot and say how, in its bracket: `(dropped YYYY-MM-DD)`, `(into development YYYY-MM-DD; in App)` when it is built inside another app, or `(into development YYYY-MM-DD; own app)`. The Bottega sync reads that line: a dropped idea's card is archived; one built in another app moves to Building, and is archived once that app's work is on main; one that becomes its own app is carried by the app's card. Officina does all of this from the idea's sheet.
 
 **Cap: 13 ideas.** At 13 the basket is full: one idea leaves (into development or dropped) before another goes in. Officina shows each idea's age with the rack's lamps, counted from the last look (kept, or else added): green under 7 days, amber from 7, rosso from 14.
 
 ## In the basket
 
-- **Faro** (added 2026-11-23; reviewed 2026-12-09): a lamp on each partner's phone, lit by a gesture: one flash "thinking of you", two "thank you", steady "home safe"
-- **Cucitura** (added 2026-11-23; reviewed 2026-12-09): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
-- **Gazzetta** (added 2026-11-26; reviewed 2026-12-09): each new FCA final notice and OFSI penalty as a casebook of failed controls
-- **Oltremare** (added 2026-12-07; reviewed 2026-12-09): Indagine follows an overseas owner through the Register of Overseas Entities and the free global LEI register, with five new red flags
+- **Faro** (added 2026-11-23; reviewed 2026-12-09; new app): a lamp on each partner's phone, lit by a gesture: one flash "thinking of you", two "thank you", steady "home safe"
+- **Cucitura** (added 2026-11-23; reviewed 2026-12-09; for Fold Taskbar): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
+- **Gazzetta** (added 2026-11-26; reviewed 2026-12-09; new app): each new FCA final notice and OFSI penalty as a casebook of failed controls
+- **Oltremare** (added 2026-12-07; reviewed 2026-12-09; for Indagine): Indagine follows an overseas owner through the Register of Overseas Entities and the free global LEI register, with five new red flags
 
 ## Left the basket
 
 How each idea left, newest first. Read by the Bottega sync (and by the Daily App Ideas task, which doesn't offer a dropped idea again).
 
+- **Albo** (into development 2026-12-10; in Indagine): the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags
 - **Reperto** (into development 2026-12-10; in Indagine): escalating an adverse media hit saves the article as it stood, with a hash and the time
 - **Approdo** (into development 2026-12-10; in Cielo): when the next diary event has a place, Cielo shows the weather there at the event's time, using the place Partenza already finds
 - **Diurno** (into development 2026-12-10; in Sveglia): Sveglia's stand by day, the sun at its real height and the day's next things rising towards it
@@ -28,4 +29,3 @@ How each idea left, newest first. Read by the Bottega sync (and by the Daily App
 - **In macchina** (dropped 2026-12-09): Nodo reminders that come due when the phone connects to the car's Bluetooth, or a few minutes after it disconnects
 - **Vaglio** (dropped 2026-12-09): while the phone is unfolded only people get through; everything else arrives as one summary when it folds
 - **Lettore** (dropped 2026-12-09): Dorso reads the piece aloud; folded, the jacket on the cover becomes the player; unfolded, the page follows the voice
-- **Albo** (into development 2026-12-10; in Indagine): the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags

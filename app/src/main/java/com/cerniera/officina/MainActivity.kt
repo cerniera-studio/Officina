@@ -511,7 +511,10 @@ class MainActivity : Activity() {
         Stage.values().forEach { st ->
             val names = if (st == Stage.BASKET) Stages.byAge(basket).map { it.name } else byStage[st].orEmpty().map { it.title }
             val sub = when {
-                names.isNotEmpty() -> names.joinToString(", ") + if (st == Stage.BASKET) basketSummary()?.let { "\n$it" } ?: "" else ""
+                // The basket by the app each idea would join (10 Dec 2026): "Indagine: Albo, Reperto"
+                names.isNotEmpty() && st == Stage.BASKET -> Stages.grouped(basket, basketSort()).joinToString("\n") { (g, l) -> g + ": " + l.joinToString(", ") { it.name } } +
+                    (basketSummary()?.let { "\n$it" } ?: "")
+                names.isNotEmpty() -> names.joinToString(", ")
                 loading && benches.isEmpty() -> "Reading the studio…"
                 else -> "Nothing here"
             }
@@ -531,13 +534,17 @@ class MainActivity : Activity() {
             val card = Card(this)
             if (st == Stage.BASKET) {
                 basketHead(s.body)
-                val today = java.time.LocalDate.now()
-                // Longest without a look first, each with its lamp; a tap opens the idea
-                Stages.byAge(basket).forEach { one ->
-                    val sub = listOfNotNull(one.line.ifBlank { null }, lookWords(one, today)).joinToString("\n")
-                    card.row(lampRow(ageLamp(Stages.age(one, today)),
-                        Row(this, one.name, sub, endValue("›", Kit.CHAMPAGNE)) { s.dismiss(); openIdea(one) }.apply { subView.text = ageWords(sub) }))
-                }
+                // The ideas, grouped by the app each would join; rebuilt when the order is switched
+                val ideas = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val fill = { by: BasketSort -> ideas.removeAllViews(); basketList(s, ideas, by) }
+                s.body.addView(com.cerniera.kit.Segmented(this, BasketSort.values().map { it.label }, basketSort().ordinal) { i ->
+                    val by = BasketSort.values()[i]
+                    getSharedPreferences("officina", MODE_PRIVATE).edit().putString("basket_sort", by.name).apply()
+                    fill(by)
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(6) })
+                s.body.addView(ideas)
+                fill(basketSort())
+                return@show
             } else list.forEach { b ->
                 val why = placed(b).why
                 card.row(Row(this, b.title, why, endValue("›", Kit.CHAMPAGNE)) { s.dismiss(); choose(b) }.apply { subView.text = flagBranches(why) })
@@ -567,14 +574,64 @@ class MainActivity : Activity() {
 
     private val dayWords = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.UK)
 
-    /** "Added 23 Nov 2026 · 16 days without a look", or with the day it was last kept. */
-    private fun lookWords(i: Idea, today: java.time.LocalDate): String? {
-        val added = i.added?.let { "Added " + it.format(dayWords) }
-        val kept = i.reviewed?.let { "kept " + it.format(dayWords) }
-        val days = Stages.days(i, today)?.let { d ->
-            when (d) { 0L -> "looked at today"; 1L -> "1 day without a look"; else -> "$d days without a look" }
+    /** How the basket sheet is ordered, as last chosen. */
+    private fun basketSort(): BasketSort = runCatching {
+        BasketSort.valueOf(getSharedPreferences("officina", MODE_PRIVATE).getString("basket_sort", null) ?: "")
+    }.getOrDefault(BasketSort.LAST_LOOK)
+
+    private fun daysWord(d: Long) = if (d == 1L) "1 day" else "$d days"
+    private fun agoWord(d: Long) = when (d) { 0L -> "today"; 1L -> "yesterday"; else -> "$d days ago" }
+
+    /**
+     * The two figures under each idea (10 Dec 2026): how long it has been in the basket, and when it was
+     * last looked at. The second is what the lamp counts, so it is set in the lamp's colour.
+     */
+    private fun figures(i: Idea, today: java.time.LocalDate): CharSequence {
+        val inside = Stages.inBasket(i, today)?.let { if (it == 0L) "In the basket since today" else "In the basket ${daysWord(it)}" } ?: "No date it went in"
+        val look = when {
+            i.reviewed != null -> "last looked at " + agoWord(Stages.days(i, today) ?: 0)
+            i.added != null -> "not looked at since it went in"
+            else -> null
+        } ?: return inside
+        val out = android.text.SpannableString("$inside · $look")
+        out.setSpan(android.text.style.ForegroundColorSpan(ageLamp(Stages.age(i, today))), inside.length + 3, out.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return out
+    }
+
+    /** The idea's own sheet: the same two facts, with their dates. */
+    private fun lookWords(i: Idea, today: java.time.LocalDate): String? = listOfNotNull(
+        i.added?.let { "Went in " + it.format(dayWords) + " (" + agoWord(Stages.inBasket(i, today) ?: 0) + ")" },
+        when {
+            i.reviewed != null -> "Last looked at " + i.reviewed.format(dayWords) + " (" + agoWord(Stages.days(i, today) ?: 0) + ")"
+            i.added != null -> "Not looked at since it went in"
+            else -> null
+        },
+    ).joinToString("\n").ifBlank { null }
+
+    /** One line per idea, grouped by the app it would join; a tap opens the idea's sheet. */
+    private fun basketList(s: Sheet, into: LinearLayout, by: BasketSort) {
+        val today = java.time.LocalDate.now()
+        Stages.grouped(basket, by).forEach { (group, ideas) ->
+            into.addView(text(group, 14f, Kit.MUTED, 500).apply { setPadding(px(4), px(14), px(4), px(8)) })
+            val card = Card(this)
+            ideas.forEach { one ->
+                val row = Row(this, one.name, one.line.replaceFirstChar { it.uppercase() }.ifBlank { null }, endValue("›", Kit.CHAMPAGNE)) { s.dismiss(); openIdea(one) }
+                row.subView.maxLines = 1
+                row.subView.ellipsize = android.text.TextUtils.TruncateAt.END
+                (row.subView.parent as LinearLayout).addView(text(figures(one, today), 12.5f, Kit.MUTED),
+                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(4) })
+                card.row(lampRow(ageLamp(Stages.age(one, today)), row))
+            }
+            into.addView(card)
         }
-        return listOfNotNull(added, kept, days).joinToString(" · ").ifBlank { null }?.replaceFirstChar { it.uppercase() }
+    }
+
+    /** A legend entry: a lamp and its words. */
+    private fun legend(colour: Int, words: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(View(this@MainActivity).apply { background = rounded(colour, px(4).toFloat()) }, LinearLayout.LayoutParams(px(8), px(8)).apply { marginEnd = px(6) })
+        addView(text(words, 12.5f, Kit.MUTED))
     }
 
     /** "3 ready for a decision · 2 due a look", or null when every idea is fresh. */
@@ -595,7 +652,7 @@ class MainActivity : Activity() {
         return out
     }
 
-    /** The basket sheet's head: how full it is, and what the lamps mean. */
+    /** The basket sheet's head: how full it is, the lamps' legend, and (beneath, in [stage]) the order. */
     private fun basketHead(into: LinearLayout) {
         val n = basket.size
         val full = n >= Stages.CAP
@@ -603,9 +660,17 @@ class MainActivity : Activity() {
             n > Stages.CAP -> "$n of ${Stages.CAP}: over the cap. Move ${n - Stages.CAP} out before another idea goes in."
             full -> "$n of ${Stages.CAP}: full. One idea leaves before another goes in."
             else -> "$n of ${Stages.CAP}: room for ${Stages.CAP - n} more."
-        }, 14f, if (full) Kit.WARN else Kit.INK, 500).apply { setPadding(px(4), 0, px(4), px(6)) })
-        into.addView(text("Longest without a look first. Green: looked at this week. Amber: a week or more. Rosso: two weeks or more, ready for a decision. Keeping an idea counts as a look; there is no rush to an outcome.",
-            13f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(12)) })
+        }, 14f, if (full) Kit.WARN else Kit.INK, 500).apply { setPadding(px(4), 0, px(4), px(10)) })
+        // The legend (10 Dec 2026): what each lamp means, and what it counts
+        into.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(px(4), 0, px(4), 0)
+            listOf(Kit.GOOD to "Under 7 days", Kit.WARN to "7 to 13 days", Kit.ROSSO to "14 days or more").forEach { (c, w) ->
+                addView(legend(c, w), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = px(14) })
+            }
+        })
+        into.addView(text("Each lamp counts the days since you last looked at the idea (kept it, or else put it in). Rosso means ready for a decision; keeping it counts as a look, and there's no rush to an outcome.",
+            12.5f, Kit.MUTED).apply { setPadding(px(4), px(8), px(4), px(12)) })
     }
 
     /** One idea: what it is, its dates, and the three answers to it. */
@@ -617,8 +682,10 @@ class MainActivity : Activity() {
             val age = Stages.age(i, today)
             s.body.addView(lampRow(ageLamp(age), text(age.words, 14f, Kit.INK, 500).apply { setPadding(px(10), 0, 0, 0) }),
                 LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(10) })
-            if (i.line.isNotBlank()) s.body.addView(text(i.line, 15f, Kit.INK).apply { setPadding(px(4), 0, px(4), px(8)) })
-            lookWords(i, today)?.let { s.body.addView(text(ageWords(it), 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(16)) }) }
+            s.body.addView(text(when (i.home) { null -> "Not yet placed in an app"; Idea.NEW_APP -> "Would be a new app"; else -> "Would join ${i.home}" },
+                13.5f, Kit.CHAMPAGNE, 500).apply { setPadding(px(4), 0, px(4), px(6)) })
+            if (i.line.isNotBlank()) s.body.addView(text(i.line.replaceFirstChar { it.uppercase() }, 15f, Kit.INK).apply { setPadding(px(4), 0, px(4), px(8)) })
+            lookWords(i, today)?.let { s.body.addView(text(it, 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(16)) }) }
             if (!canWrite) {
                 s.body.addView(text("Add the GitHub token in Settings, with Contents: Read and write, to answer from here. Until then, edit BASKET.md in Officina's repo.",
                     13.5f, Kit.WARN).apply { setPadding(px(4), 0, px(4), 0) })
@@ -654,7 +721,8 @@ class MainActivity : Activity() {
                 Stages.leave(it, i.name, today, dropped = false)
             }
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(10) })
-        benches.filter { !it.retired }.sortedBy { it.title.lowercase() }.forEach { b ->
+        // The app it was meant to join comes first
+        benches.filter { !it.retired }.sortedWith(compareBy<Bench> { !it.title.equals(i.home, ignoreCase = true) }.thenBy { it.title.lowercase() }).forEach { b ->
             s.body.addView(primary("In ${b.title}", filled = false) {
                 basketChange(s, "Basket: ${i.name} into development in ${b.title} (Officina)", "${i.name} left the basket, into ${b.title}") {
                     Stages.leave(it, i.name, today, dropped = false, host = b.title)
@@ -747,7 +815,7 @@ class MainActivity : Activity() {
 
         val NOTES = listOf(
             "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
-            "The holding basket" to "Up to 13 undecided ideas, longest without a look first, each with the day it went in. The rack's lamps tell its age: green looked at this week, amber a week or more, rosso two weeks or more and ready for a decision. Tap an idea to keep it for now (the lamp goes back to green), send it into development, or drop it; the change is saved to BASKET.md on main, so it needs the token with Contents write. At 13 the basket is full: one idea leaves before another goes in.",
+            "The holding basket" to "Up to 13 undecided ideas, grouped by the app each would join (or New apps). Each shows two figures: how long it has been in the basket, and when you last looked at it. The lamp follows the second: green under 7 days, amber 7 to 13, rosso 14 or more and ready for a decision. Order them by last look or by time in the basket with the switch at the top. Tap an idea to keep it for now (the lamp goes back to green), send it into development, or drop it; the change is saved to BASKET.md on main, so it needs the token with Contents write. At 13 the basket is full: one idea leaves before another goes in.",
             "Tagliando" to "While the Fold is charging, resting and on Wi-Fi, Officina installs each app's newest green build from main: only builds from main whose run passed, only for apps already on the phone, and never an older build than the phone has. Branch builds are never installed overnight. Sveglia is left alone when an alarm is due within two hours, and Officina updates itself last. In the morning one line above the rack says what was updated; Settings has the full account and the switch.",
             "Reading again" to "Officina reads the studio when you open it, and again after two minutes away. Tap the pill at the top to read it now.",
             "The rack" to "The apps stand in one rack. The newest build comes forward to the top and the rest settle back beneath it; a build you haven't looked at carries a champagne dot.",
