@@ -59,4 +59,52 @@ class TelaioTest {
     }
 
     @Test fun branchNamedForKitMain() = assertEquals("telaio-kit-f442862", Telaio.branch("f442862e5fe6d2c8461c67c8bda7e005430046df"))
+
+    // ---- Automatic (12 Dec 2026) ----
+
+    @Test fun onlyKitCodeBuildsApps() {
+        assertTrue(Telaio.buildsApps("kit/src/main/java/com/cerniera/kit/Controls.kt"))
+        listOf("CLAUDE.md", "kit/NOTES.md", ".github/workflows/telaio.yml", "banco/src/A.kt", "lab/build.gradle.kts")
+            .forEach { assertFalse(it, Telaio.buildsApps(it)) }
+    }
+
+    @Test fun textOnlyChangeCountsAsCurrent() {
+        // 12 Dec 2026: twelve apps on f442862, Kit main fb2e52a only added CLAUDE.md's premium detail (#26)
+        val w = Telaio.Weave("f442862", behind = 2, quiet = Telaio.quiet(listOf("CLAUDE.md")))
+        assertTrue(w.current)
+        assertFalse(w.canBringUp)
+        assertNull(Telaio.rackLine(w))
+        assertTrue(Telaio.state(w).contains("nothing apps build"))
+        assertEquals("On Kit main: Cielo", Telaio.summary(listOf("Cielo" to w)))
+    }
+
+    @Test fun codeChangeStillBehind() {
+        val w = Telaio.Weave("78e2b33", behind = 39, quiet = Telaio.quiet(listOf("CLAUDE.md", "kit/src/main/java/com/cerniera/kit/Kit.kt")))
+        assertFalse(w.current)
+        assertTrue(w.canBringUp)
+    }
+
+    private val noon = java.time.ZonedDateTime.of(2026, 12, 12, 12, 0, 0, 0, java.time.ZoneId.of("Europe/London")).toInstant().toEpochMilli()
+    private fun auto(stage: String, apps: Map<String, Telaio.AutoApp> = emptyMap(), releaseAt: Long = 0L, checked: Long = noon) =
+        Telaio.Auto(stage, "fb2e52a" + "0".repeat(33), checked, "Collaudo", 0L, releaseAt, apps, null)
+
+    @Test fun autoLines() {
+        val t = { r: String -> r }
+        val london = java.time.ZoneId.of("Europe/London")
+        assertEquals("18:20 tomorrow", Telaio.clock(noon + 30 * 3600_000L + 20 * 60_000L, noon, london))
+        assertEquals("Automatic: Collaudo is having fb2e52a first", Telaio.autoLine(auto("testing"), false, noon, t))
+        assertTrue(Telaio.autoLine(auto("waiting", releaseAt = noon + 3600_000L), false, noon, t).endsWith("or tap Release"))
+        assertEquals("Automatic: held, because Collaudo's bring-up went red", Telaio.autoLine(auto("held"), false, noon, t))
+        assertEquals("Automatic: every app follows Kit main", Telaio.autoLine(auto("released"), false, noon, t))
+        assertEquals("Automatic: bringing the rest up to fb2e52a",
+            Telaio.autoLine(auto("released", mapOf("Solco" to Telaio.AutoApp("lifting", "Checks running", "telaio-kit-fb2e52a"))), false, noon, t))
+        assertTrue(Telaio.autoLine(auto("released"), true, noon, t).startsWith("Automatic bring-ups paused"))
+        assertTrue(Telaio.autoLine(auto("released", checked = noon - 2 * 3600_000L), false, noon, t).contains("last checked"))
+    }
+
+    @Test fun amberApps() {
+        val a = auto("released", mapOf("Solco" to Telaio.AutoApp("red", "A run failed", "b"), "Cielo" to Telaio.AutoApp("current", "On Kit main", null)))
+        assertEquals(setOf("Solco"), a.amber.keys)
+        assertEquals("red", a.app("solco")?.state)
+    }
 }

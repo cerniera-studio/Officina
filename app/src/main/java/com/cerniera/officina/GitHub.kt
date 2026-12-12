@@ -263,8 +263,12 @@ object GitHub {
             Telaio.Commit(j.getString("sha"), (0 until ps.length()).map { ps.getJSONObject(it).getString("sha") },
                 j.optJSONObject("commit")?.optString("message").orEmpty())
         }
+        // Which files changed: a change no app builds (text, workflows, the lab) is nothing to bring up
+        val f = o.optJSONArray("files") ?: JSONArray()
+        val files = (0 until f.length()).map { f.getJSONObject(it).optString("filename") }
         // compare base...head: ahead_by is what main has that the pin hasn't
-        return Telaio.Weave(pin, behind = o.optInt("ahead_by"), ahead = o.optInt("behind_by"), missing = Telaio.mainline(commits, main))
+        return Telaio.Weave(pin, behind = o.optInt("ahead_by"), ahead = o.optInt("behind_by"), missing = Telaio.mainline(commits, main),
+            quiet = o.optInt("ahead_by") > 0 && Telaio.quiet(files))
     }
 
     /** The runs on one commit, as (workflow name, status, conclusion). */
@@ -304,12 +308,56 @@ object GitHub {
     fun landKit(c: Context, l: Telaio.Lift): String? {
         val r = send(c, l.repo, "POST", "/repos/${slug(l.repo)}/merges",
             JSONObject().put("base", "main").put("head", l.branch).put("commit_message", "Merge ${l.branch}: Kit up to ${l.kit.take(7)} (Telaio, green on the branch)"),
-            ok = setOf(201, 204, 409))
+            ok = setOf(201, 204, 404, 409))
+        // 404: the branch is gone. The Telaio workflow merged it first (it watches the same lifts).
+        if (r.first == 404) { cacheFile(c, "/repos/${slug(l.repo)}/contents/kit?ref=main").delete(); return null }
         if (r.first == 409) throw java.io.IOException("main changed the Kit meanwhile, so ${l.branch} no longer merges; it is left on the branch")
         runCatching { send(c, l.repo, "DELETE", "/repos/${slug(l.repo)}/git/refs/heads/${l.branch}", null, ok = setOf(204, 422, 404)) }
         // The next read must see main's new pin
         cacheFile(c, "/repos/${slug(l.repo)}/contents/kit?ref=main").delete()
         return if (r.first == 201) JSONObject(r.second).optString("sha").takeIf { it.isNotBlank() } else null
+    }
+
+    // ---- Telaio, automatic (12 Dec 2026) ----------------------------------------------------------
+
+    private const val TELAIO_FLOW = "telaio.yml"
+
+    /** The Telaio workflow's last word: telaio.json on the Kit's telaio-state branch. Null before its first run. */
+    fun telaioAuto(c: Context): Telaio.Auto? {
+        val body = get(c, "/repos/$ORG/${Telaio.KIT}/contents/telaio.json?ref=telaio-state") ?: return null
+        val raw = JSONObject(body).optString("content").replace("\n", "")
+        val o = JSONObject(String(android.util.Base64.decode(raw, android.util.Base64.DEFAULT)))
+        val apps = o.optJSONObject("apps") ?: JSONObject()
+        fun t(k: String) = o.optString(k).takeIf { it.isNotBlank() && it != "null" }?.let { time(it) } ?: 0L
+        return Telaio.Auto(o.optString("stage"), o.optString("kit").takeIf { it.length == 40 }, t("checked"),
+            o.optString("canary", "Collaudo"), t("canarySince"), t("releaseAt"),
+            apps.keys().asSequence().associateWith { k ->
+                val a = apps.getJSONObject(k)
+                Telaio.AutoApp(a.optString("state"), a.optString("words"), a.optString("branch").takeIf { it.isNotBlank() && it != "null" })
+            },
+            o.optString("problem").takeIf { it.isNotBlank() && it != "null" })
+    }
+
+    /** Whether the Telaio workflow is paused (disabled on GitHub). Null when it couldn't be read. */
+    fun telaioPaused(c: Context): Boolean? {
+        val path = "/repos/$ORG/${Telaio.KIT}/actions/workflows/$TELAIO_FLOW"
+        cacheFile(c, path).delete()
+        val body = get(c, path) ?: return null
+        return JSONObject(body).optString("state") != "active"
+    }
+
+    /** Release: the rest follow now, without waiting out Collaudo's day. Needs Actions: Read and write. */
+    fun telaioRelease(c: Context) {
+        val r = send(c, Telaio.KIT, "POST", "/repos/$ORG/${Telaio.KIT}/actions/workflows/$TELAIO_FLOW/dispatches",
+            JSONObject().put("ref", "main").put("inputs", JSONObject().put("release", "true")), ok = setOf(204, 403, 404))
+        if (r.first != 204) throw java.io.IOException("the token can't start the Telaio workflow (needs Actions: Read and write)")
+        cacheFile(c, "/repos/$ORG/${Telaio.KIT}/contents/telaio.json?ref=telaio-state").delete()
+    }
+
+    /** Pause (disable) or resume (enable) the Telaio workflow. Needs Actions: Read and write. */
+    fun telaioPause(c: Context, pause: Boolean) {
+        val r = send(c, Telaio.KIT, "PUT", "/repos/$ORG/${Telaio.KIT}/actions/workflows/$TELAIO_FLOW/" + (if (pause) "disable" else "enable"), null, ok = setOf(204, 403, 404))
+        if (r.first != 204) throw java.io.IOException("the token can't ${if (pause) "pause" else "resume"} the Telaio workflow (needs Actions: Read and write)")
     }
 
     /** A request that needs the token: any method, a JSON body, and the codes counted as success. */

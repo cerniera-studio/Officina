@@ -69,6 +69,10 @@ class MainActivity : Activity() {
     private var loading = false
     /** Telaio's answer from the read in progress, handed to the UI thread with the rest. */
     @Volatile private var kitNext: Pair<String?, Map<String, Telaio.Weave>>? = null
+    /** Telaio, automatic (12 Dec 2026): the workflow's last word, and whether it is paused (null: unknown). */
+    private var auto: Telaio.Auto? = null
+    private var autoPaused: Boolean? = null
+    @Volatile private var autoNext: Pair<Telaio.Auto?, Boolean?>? = null
     private var loadedAt = 0L
     private var chosen: String? = null
     private var sheet: Sheet? = null
@@ -176,12 +180,16 @@ class MainActivity : Activity() {
                     }
                 }
                 kitNext = main to woven
+                // The automatic bring-ups: where they stand, and whether they are paused
+                autoNext = (runCatching { GitHub.telaioAuto(this) }.getOrNull() ?: auto) to
+                    (runCatching { GitHub.telaioPaused(this) }.getOrNull() ?: autoPaused)
                 // The basket failing to read keeps the last one known, never sinks the rack
                 Triple(rack, runCatching { GitHub.basket(this) }.getOrDefault(basket), runCatching { onSite.get() }.getOrDefault(site))
             }
             runOnUiThread {
                 loading = false
                 kitNext?.let { (m, w) -> kitMain = m; weaves = w }; kitNext = null
+                autoNext?.let { (a, p) -> auto = a; autoPaused = p }; autoNext = null
                 result.onSuccess { (b, k, w) -> site = w; benches = b.map { it.copy(title = title(it.repo, w)) }; basket = k; error = null; if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
                     .onFailure { e -> error = if (e is GitHub.Limited || e.cause is GitHub.Limited) limitWords((e as? GitHub.Limited ?: e.cause as GitHub.Limited).resetAt) else (e.message ?: "Couldn't reach GitHub") }
                 if (!isDestroyed) render()
@@ -808,7 +816,7 @@ class MainActivity : Activity() {
         val sub = when {
             kitMain == null && loading -> "Reading the Kit…"
             kitMain == null -> "The Kit couldn't be read yet"
-            else -> Telaio.summary(pairs) + liftWords()
+            else -> autoLine() + "\n" + Telaio.summary(pairs) + liftWords() + autoAmber()
         }
         val row = if (weaves.isEmpty()) Row(this, title, sub)
             else Row(this, title, sub, endValue((if (behind == 0) "All current" else "$behind behind") + "  ›", if (behind == 0) Kit.MUTED else Kit.CHAMPAGNE)) { telaioSheet() }
@@ -816,6 +824,13 @@ class MainActivity : Activity() {
         card.row(row)
         return card
     }
+
+    private fun autoLine() = Telaio.autoLine(auto, autoPaused == true, System.currentTimeMillis()) { r -> benches.firstOrNull { it.repo.equals(r, true) }?.title ?: title(r) }
+
+    /** Bring-ups the workflow left on their branch (red, or a conflict), one amber line each. */
+    private fun autoAmber(): String = auto?.amber?.entries?.joinToString("") { (repo, a) ->
+        "\n" + (benches.firstOrNull { it.repo.equals(repo, true) }?.title ?: title(repo)) + ": " + a.words
+    }.orEmpty()
 
     /** Bring-ups under way or just finished, one line each, for the Telaio row. */
     private fun liftWords(): String = Telaio.lifts(this).mapNotNull { l ->
@@ -830,36 +845,76 @@ class MainActivity : Activity() {
     /** "…left on the branch" lines in amber. */
     private fun liftFlags(s: String): CharSequence {
         val out = android.text.SpannableString(s)
-        Regex("[^\n]*left on the branch[^\n]*").findAll(s).forEach { m ->
+        Regex("[^\n]*(left on the branch|left there|went red|paused|couldn't|isn't set)[^\n]*").findAll(s).forEach { m ->
             out.setSpan(android.text.style.ForegroundColorSpan(Kit.WARN), m.range.first, m.range.last + 1, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         return out
     }
 
-    /** Every app with its Kit: furthest behind first. A tap opens the app's bench; the end brings it up. */
+    /**
+     * Every app with its Kit, furthest behind first, under the automatic bring-ups: where they stand,
+     * Release (once Collaudo has had the change) and Pause. A tap on an app opens its bench.
+     */
     private fun telaioSheet() {
         sheet = Sheet.show(this, "Telaio", onClose = { sheet = null; render() }) { s ->
-            s.body.addView(text("The Kit commit each app's main is built on, against Kit main (${kitMain?.take(7) ?: "unknown"}). " +
-                "Bringing an app up moves only its Kit pin, on a branch of its own; once its build and tests pass there, Officina merges it into main.",
+            s.body.addView(text("Every app follows Kit main (${kitMain?.take(7) ?: "unknown"}) by itself. Collaudo has each Kit change first; " +
+                "the rest follow a day after it reaches Collaudo's main, or when you tap Release. Each app's pin moves on a branch of its own " +
+                "and reaches main only once its build and tests pass there. Changes no app builds (text, workflows) move nothing.",
                 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(12)) })
+            // The automatic bring-ups: where they stand, Release and Pause
+            val control = Card(this)
+            val line = autoLine()
+            control.row(Row(this, "Automatic", line).apply { subView.text = liftFlags(line) })
+            val hasToken = Token.get(this) != null
+            if (hasToken && autoPaused != true && auto?.stage == "waiting")
+                control.row(Row(this, "Release the rest", "Collaudo looks right on the Fold: bring every other app up now, without waiting out the day",
+                    endValue("Release  ›", Kit.CHAMPAGNE).apply { setOnClickListener { telaioRelease() } }))
+            if (hasToken && autoPaused != null)
+                control.row(Row(this, "Pause", if (autoPaused == true) "Paused: no bring-up starts or lands until you resume" else "Hold every bring-up, for when you're in the middle of a Kit change",
+                    Toggle(this, autoPaused == true) { on -> telaioPause(on) }))
+            s.body.addView(control)
             val card = Card(this)
-            shown().sortedWith(compareByDescending<Bench> { weaves[it.repo]?.behind ?: -1 }.thenBy { it.title.lowercase() }).forEach { b ->
+            shown().sortedWith(compareByDescending<Bench> { weaves[it.repo]?.takeIf { w -> !w.current }?.behind ?: -1 }.thenBy { it.title.lowercase() }).forEach { b ->
                 val w = weaves[b.repo]
-                val l = Telaio.lift(this, b.repo)
-                val sub = Telaio.state(w) + liftLine(l) + (w?.missing?.takeIf { it.isNotEmpty() && w.behind > 0 }?.let {
+                val sub = Telaio.state(w) + appAuto(b, w) + liftLine(Telaio.lift(this, b.repo)) + (w?.missing?.takeIf { it.isNotEmpty() && w.behind > 0 && !w.current }?.let {
                     "\nHasn't got: " + it.take(2).joinToString("; ") + if (it.size > 2) "; and ${it.size - 2} more" else ""
                 } ?: "")
-                val can = w?.canBringUp == true && l == null && Token.get(this, GitHub.owner(b.repo)) != null
-                val end = when {
-                    can -> endValue("Bring up  ›", Kit.CHAMPAGNE).apply { setOnClickListener { bringUp(b) } }
-                    w?.current == true -> endValue("Current", Kit.MUTED)
-                    else -> endValue("›", Kit.CHAMPAGNE)
-                }
+                val end = if (w?.current == true) endValue("Current", Kit.MUTED) else endValue("›", Kit.CHAMPAGNE)
                 card.row(Row(this, b.title, sub, end) { s.dismiss(); choose(b) }.apply { subView.text = liftFlags(sub) })
             }
-            s.body.addView(card)
-            if (Token.get(this) == null) s.body.addView(text("Add the GitHub token in Settings, with Contents: Read and write, to bring apps up from here.",
+            s.body.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
+            if (!hasToken) s.body.addView(text("Add the GitHub token in Settings, with Actions: Read and write, to Release or Pause from here.",
                 13.5f, Kit.WARN).apply { setPadding(px(4), px(12), px(4), 0) })
+        }
+    }
+
+    /** What the workflow says of one app, when it is doing something with it. */
+    private fun appAuto(b: Bench, w: Telaio.Weave?): String {
+        val a = auto?.app(b.repo) ?: return ""
+        if (w?.current == true && a.state in setOf("current", "landed")) return ""
+        if (a.state == "current") return ""
+        return "\n" + a.words
+    }
+
+    private fun telaioRelease() {
+        toastLine("Releasing the rest")
+        io.execute {
+            val r = runCatching { GitHub.telaioRelease(this) }
+            runOnUiThread {
+                toastLine(r.fold({ "Released: the rest are being brought up" }, { "Not released: ${it.message}" }))
+                sheet?.dismiss(); if (!isDestroyed) { loadedAt = 0; load() }
+            }
+        }
+    }
+
+    private fun telaioPause(pause: Boolean) {
+        io.execute {
+            val r = runCatching { GitHub.telaioPause(this, pause) }
+            runOnUiThread {
+                r.onSuccess { autoPaused = pause }
+                toastLine(r.fold({ if (pause) "Automatic bring-ups paused" else "Automatic bring-ups resumed" }, { "Not changed: ${it.message}" }))
+                sheet?.dismiss(); if (!isDestroyed) render()
+            }
         }
     }
 
@@ -876,7 +931,7 @@ class MainActivity : Activity() {
         into.addView(eyebrow("Kit").apply { setPadding(px(4), px(14), 0, px(10)) })
         val card = Card(this)
         val l = Telaio.lift(this, b.repo)
-        val sub = Telaio.state(w) + liftLine(l)
+        val sub = Telaio.state(w) + appAuto(b, w) + liftLine(l)
         card.row(Row(this, "Built on", sub).apply { subView.text = liftFlags(sub) })
         into.addView(card)
         w?.missing?.takeIf { it.isNotEmpty() && w.behind > 0 }?.let { list ->
@@ -887,11 +942,13 @@ class MainActivity : Activity() {
         when {
             w?.canBringUp != true -> {}
             l != null -> {}
+            // The workflow already has it on a branch: nothing to add by hand
+            auto?.app(b.repo)?.state in setOf("lifting", "landing") -> {}
             Token.get(this, GitHub.owner(b.repo)) == null -> into.addView(text("Add the GitHub token in Settings, with Contents: Read and write, to bring it up from here.",
                 13.5f, Kit.WARN).apply { setPadding(px(4), px(10), px(4), 0) })
             else -> {
-                into.addView(primary("Bring up to Kit main") { bringUp(b) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
-                into.addView(text("Moves only the Kit pin, on a branch. Merged into main once its build and tests pass there; a red run leaves it on the branch.",
+                into.addView(primary("Bring up now") { bringUp(b) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
+                into.addView(text("Telaio brings every app up by itself; this starts it now instead of waiting its turn. Moves only the Kit pin, on a branch, merged into main once its build and tests pass there; a red run leaves it on the branch.",
                     12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), 0) })
             }
         }
@@ -1011,7 +1068,7 @@ class MainActivity : Activity() {
             "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
             "The holding basket" to "Up to 13 undecided ideas, grouped by the app each would join (or New apps). Each shows two figures: how long it has been in the basket, and when you last looked at it. The lamp follows the second: green under 7 days, amber 7 to 13, rosso 14 or more and ready for a decision. Order them by last look or by time in the basket with the switch at the top. Tap an idea to keep it for now (the lamp goes back to green), send it into development, or drop it; the change is saved to BASKET.md on main, so it needs the token with Contents write. At 13 the basket is full: one idea leaves before another goes in.",
             "Tagliando" to "While the Fold is charging, resting and on Wi-Fi, Officina installs each app's newest green build from main: only builds from main whose run passed, only for apps already on the phone, and never an older build than the phone has. Branch builds are never installed overnight. Sveglia is left alone when an alarm is due within two hours, and Officina updates itself last. In the morning one line above the rack says what was updated; Settings has the full account and the switch.",
-            "Telaio" to "The Kit each app is built on: the Kit commit its main pins, and how many commits that is behind Kit main. Tap the row for every app, furthest behind first; an app's bench lists, in plain words, each change on Kit main it hasn't got. Bring up moves only the app's Kit pin to Kit main, on a branch named telaio-kit-…; the app's own build and tests run there, and once every run is green Officina merges it into main (checked every 90 seconds while Officina is open) and removes the branch. A red run leaves it on the branch and main untouched. An app pinned to a Kit commit not yet on Kit main can't be brought up with one tap: that Kit change goes into Kit main first. Needs the token with Contents: Read and write.",
+            "Telaio" to "The Kit each app is built on: the Kit commit its main pins, and how far that is behind Kit main. Every app follows Kit main by itself (12 Dec 2026): the Kit's Telaio workflow brings each Kit change to Collaudo first, then to every other app a day after it reaches Collaudo's main, or straight away when you tap Release in the Telaio sheet. Each bring-up moves only the app's Kit pin, on a branch named telaio-kit-…; the app's own build and tests run there, and once every run is green it is merged into main and the branch removed. A red run, or a merge conflict, leaves it on the branch, main untouched, said in amber; a red Collaudo holds every other app back. Kit changes no app builds (text, workflows, the lab) move nothing and count as current. Pause holds everything until you resume. An app pinned to a Kit commit not yet on Kit main is never moved. Release and Pause need the token with Actions: Read and write; the workflow itself needs the TELAIO_TOKEN secret in the Kit repo.",
             "Reading again" to "Officina reads the studio when you open it, and again after two minutes away. Tap the pill at the top to read it now.",
             "The rack" to "The apps stand in one rack. The newest build comes forward to the top and the rest settle back beneath it; a build you haven't looked at carries a champagne dot.",
             "Main or branch" to "Every build says where it came from. \"main\" is the real app. A build still on a branch says so in amber, with main's newest build beneath it, so a change that only looks finished on the phone can't pass for one that is.",

@@ -11,6 +11,11 @@ import android.content.Context
  * there; once every run on that commit is green, Officina merges it into main and removes the branch.
  * A red run leaves it on the branch, said in amber, and nothing reaches main.
  *
+ * Automatic (12 Dec 2026): the Kit's own Telaio workflow now brings every app up by itself, Collaudo
+ * first and the rest a day later (or on Release here). Officina reads where it stands from telaio.json
+ * on the Kit's telaio-state branch, and can Release or Pause it. A Kit change that touches nothing apps
+ * build (outside kit/kit, or Markdown) counts as current: it would rebuild every app for nothing.
+ *
  * The rules here are plain Kotlin (no Android, no org.json), so the JVM tests can run them.
  */
 object Telaio {
@@ -31,11 +36,13 @@ object Telaio {
         val missing: List<String> = emptyList(),
         /** The pin isn't a commit the Kit has (or couldn't be compared). */
         val unknown: Boolean = false,
+        /** Behind only by changes no app builds (text, workflows, the lab): nothing to bring up. */
+        val quiet: Boolean = false,
     ) {
         val onKit get() = pin != null
-        val current get() = onKit && !unknown && behind == 0 && ahead == 0
+        val current get() = onKit && !unknown && ahead == 0 && (behind == 0 || quiet)
         /** One tap can bring it up only when nothing would be lost: no Kit-branch commits in the pin. */
-        val canBringUp get() = onKit && !unknown && behind > 0 && ahead == 0
+        val canBringUp get() = onKit && !unknown && behind > 0 && ahead == 0 && !quiet
         val short get() = pin?.take(7)
     }
 
@@ -54,6 +61,16 @@ object Telaio {
         }
         return out
     }
+
+    /**
+     * Whether a changed Kit file reaches an app's build. Apps take the Kit as kit/kit
+     * (project(":kit").projectDir = file("kit/kit")), so the lab, Banco, workflows and Markdown don't.
+     * The same rule as the Telaio workflow's builds_apps.
+     */
+    fun buildsApps(path: String) = path.startsWith("kit/") && !path.lowercase().endsWith(".md")
+
+    /** Behind only by changes no app builds. GitHub lists at most 300 files: a longer list counts as code. */
+    fun quiet(files: List<String>) = files.size < 300 && files.none { buildsApps(it) }
 
     private val PR = Regex("^Merge pull request #(\\d+) from \\S+")
 
@@ -83,6 +100,7 @@ object Telaio {
         w == null -> "Not read yet"
         !w.onKit -> "Not built on the Kit"
         w.unknown -> "Pinned at ${w.short}, a commit the Kit doesn't have. Pin it again by hand."
+        w.current && w.quiet -> "Pinned at ${w.short}: Kit main's app code. Kit main has ${commits(w.behind)} since that change nothing apps build"
         w.current -> "Pinned at ${w.short}: Kit main"
         w.ahead > 0 -> "Pinned at ${w.short}, a Kit commit not on Kit main (${commits(w.ahead)} only there), ${commits(w.behind)} behind main. Merge that Kit change into Kit main first, then bring the app up."
         else -> "Pinned at ${w.short}, ${commits(w.behind)} behind Kit main"
@@ -128,6 +146,54 @@ object Telaio {
         if (runs.none { it.first == "Build APK" }) return Next.WAIT
         if (runs.any { it.second != "completed" }) return Next.WAIT
         return Next.MERGE
+    }
+
+    // ---- Automatic (12 Dec 2026) ------------------------------------------------------------------
+
+    /** One app as the Telaio workflow last left it: current, lifting, landing, landed, red, conflict, waiting, kitbranch, unknown, error. */
+    data class AutoApp(val state: String, val words: String, val branch: String?)
+
+    /** telaio.json: the workflow's last word. Times in epoch ms (0 when unknown). */
+    data class Auto(val stage: String, val kit: String?, val checked: Long, val canary: String,
+                    val canarySince: Long, val releaseAt: Long, val apps: Map<String, AutoApp>, val problem: String?) {
+        fun app(repo: String) = apps.entries.firstOrNull { it.key.equals(repo, true) }?.value
+        /** Still being worked on: a branch being checked, or apps waiting their turn. */
+        val busy get() = apps.values.any { it.state in setOf("lifting", "landing", "waiting") }
+        val amber get() = apps.filterValues { it.state in setOf("red", "conflict", "error") }
+    }
+
+    /**
+     * The Telaio row's first line, in a sentence. [paused]: the workflow is disabled. [stale]: its last
+     * word is over an hour old while it should be running every 15 minutes.
+     */
+    fun autoLine(a: Auto?, paused: Boolean, now: Long, titleOf: (String) -> String): String {
+        if (paused) return "Automatic bring-ups paused. Nothing moves until you resume."
+        if (a == null) return "Automatic bring-ups haven't reported yet"
+        a.problem?.let { return it }
+        val c = titleOf(a.canary)
+        val kit = a.kit?.take(7) ?: "Kit main"
+        val line = when (a.stage) {
+            "testing" -> "Automatic: $c is having $kit first"
+            "waiting" -> "Automatic: $kit is on $c. The rest follow " + (if (a.releaseAt > 0) "at " + clock(a.releaseAt, now) else "a day after") + ", or tap Release"
+            "held" -> "Automatic: held, because $c's bring-up went red"
+            "released" -> if (a.busy) "Automatic: bringing the rest up to $kit" else "Automatic: every app follows Kit main"
+            else -> "Automatic: every app follows Kit main"
+        }
+        val stale = a.checked > 0 && now - a.checked > 3600_000L
+        return line + if (stale) " (last checked " + clock(a.checked, now) + ")" else ""
+    }
+
+    /** "18:20" today, "18:20 tomorrow", or "18:20 on Mon 14 Dec". */
+    fun clock(at: Long, now: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
+        val t = java.time.Instant.ofEpochMilli(at).atZone(zone)
+        val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val hm = "%02d:%02d".format(t.hour, t.minute)
+        return when (t.toLocalDate()) {
+            today -> hm
+            today.plusDays(1) -> "$hm tomorrow"
+            today.minusDays(1) -> "$hm yesterday"
+            else -> hm + " on " + t.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.UK))
+        }
     }
 
     // ---- Kept on the phone -----------------------------------------------------------------------
