@@ -11,6 +11,8 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 - **Faro** (added 2026-11-23; reviewed 2026-12-09; new app): a lamp on each partner's phone, lit by a gesture: one flash "thinking of you", two "thank you", steady "home safe"
 - **Cucitura** (added 2026-11-23; reviewed 2026-12-09; for Fold Taskbar): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
 - **Istanza** (added 2026-12-11; for Indagine): Gazette corporate insolvency notices, winding-up petitions first, in every dossier and the watchlist; a petition is advertised before the Companies House register changes, needs no key, and fetching the whole day's notices means no company you're looking at leaves the phone
+- **Rifornimento** (added 2026-12-14; for Riserva): on the charger, Riserva shows the main-screen hours put back and the time there'll be enough for your usual day; today it says nothing while charging
+- **Trefolo** (added 2026-12-14; for Nodo): a reminder can hold a short list; typing "Pack: passport, charger" ties one knot with two strands; today a knot holds one line of text
 
 ## Left the basket
 
