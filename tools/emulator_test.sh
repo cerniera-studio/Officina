@@ -19,10 +19,10 @@ tap_text "Holding basket"; sleep 3; shot workshop-basket; adb shell input keyeve
 # shape of the Fold; then its row in the Workshop
 adb shell am force-stop $PKG
 adb shell am start -n $PKG/.MainActivity --es waiting preview; sleep 12; shot waiting-idea
-tap_text "Copy the message"; sleep 2; shot waiting-copied
+tap_text "Copy"; sleep 2; shot waiting-copied
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-adb shell cat /sdcard/ui.xml | grep -q "Copied: now paste it into Claude" || { echo "::error::Waiting to start: the message wasn't copied"; waitfail=1; }
-adb shell input keyevent KEYCODE_BACK; sleep 2; shot workshop-waiting
+adb shell cat /sdcard/ui.xml | grep -q "Copied. Now paste it" || { echo "::error::Waiting to start: the message wasn't copied"; waitfail=1; }
+adb shell input tap 540 130; sleep 2; adb shell input swipe 540 1700 540 1000 300; sleep 1; shot workshop-waiting   # the scrim closes the sheet
 adb shell settings put system accelerometer_rotation 0
 for shape in "cover-portrait 823x1920 320 0" "cover-landscape 823x1920 320 1" "main-portrait 1503x1568 280 0" "main-landscape 1503x1568 280 1"; do set -- $shape
   adb shell am force-stop $PKG; adb shell wm size $2; adb shell wm density $3; adb shell settings put system user_rotation $4; sleep 3

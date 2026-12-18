@@ -647,31 +647,33 @@ class MainActivity : Activity() {
     private fun openDecided(d: Decided, at: Standing) {
         val today = java.time.LocalDate.now()
         var builtArmed = false
-        sheet = Sheet.show(this, d.name, onClose = { sheet = null; render() }) { s ->
-            val waits = at.progress == Progress.WAITING
+        val waits = at.progress == Progress.WAITING
+        val message = Stages.startMessage(d)
+        val next = text("Copy the message, then paste it into a new chat in the Cerniera-studio project.", 14f, Kit.INK).apply { setPadding(px(4), 0, px(4), px(10)) }
+        // Copy sits beside the title, so it is in reach on the cover, upright or turned, without scrolling
+        val copy: Pair<String, (Sheet) -> Unit>? = if (!waits) null else "Copy" to { _ ->
+            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                .setPrimaryClip(android.content.ClipData.newPlainText("Start ${d.name}", message))
+            next.text = "Copied. Now paste it into a new chat in the Cerniera-studio project."
+            next.setTextColor(Kit.GOOD)
+        }
+        sheet = Sheet.show(this, d.name, onClose = { sheet = null; render() }, action = copy) { s ->
             s.body.addView(lampRow(progressLamp(at.progress), text(when (at.progress) {
                 Progress.WAITING -> "Waiting to start"; Progress.BUILDING -> "Being built"; Progress.BUILT -> "Built"
             }, 14f, Kit.INK, 500).apply { setPadding(px(10), 0, 0, 0) }), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(10) })
             s.body.addView(text(d.host?.let { "Joins $it" } ?: "An app of its own", 13.5f, Kit.CHAMPAGNE, 500).apply { setPadding(px(4), 0, px(4), px(6)) })
-            if (d.line.isNotBlank()) s.body.addView(text(d.line.replaceFirstChar { it.uppercase() }, 15f, Kit.INK).apply { setPadding(px(4), 0, px(4), px(8)) })
+            // While it waits the message below says what it is; no need to say it twice
+            if (!waits && d.line.isNotBlank()) s.body.addView(text(d.line.replaceFirstChar { it.uppercase() }, 15f, Kit.INK).apply { setPadding(px(4), 0, px(4), px(8)) })
             val since = d.day?.let { "Into development " + it.format(dayWords) + " (" + agoWord(java.time.temporal.ChronoUnit.DAYS.between(it, today).coerceAtLeast(0)) + ")\n" }.orEmpty()
             s.body.addView(text(since + at.why, 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(16)) })
             if (waits) {
-                val message = Stages.startMessage(d)
-                s.body.addView(text("The message that starts it", 14f, Kit.MUTED, 500).apply { setPadding(px(4), 0, px(4), px(8)) })
+                s.body.addView(next)
                 s.body.addView(text(message, 14.5f, Kit.INK).apply {
                     setPadding(px(18), px(16), px(18), px(16))
                     background = rounded(Kit.GROUND, px(20).toFloat(), Kit.HAIRLINE, px(1))
                     setTextIsSelectable(true)
-                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12) })
-                lateinit var copy: TextView
-                copy = primary("Copy the message") {
-                    (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                        .setPrimaryClip(android.content.ClipData.newPlainText("Start ${d.name}", message))
-                    copy.text = "Copied: now paste it into Claude"
-                }
-                s.body.addView(copy)
-                s.body.addView(text("Paste it into a new chat in the Cerniera-studio project. ${d.name} stays here until work on it begins, then moves to Building by itself.",
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(6) })
+                s.body.addView(text("${d.name} stays here until work on it begins, then moves to Building by itself.",
                     12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), px(14)) })
             }
             if (Token.get(this) != null) {
