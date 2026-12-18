@@ -15,6 +15,21 @@ adb shell input swipe 540 700 540 1900 300; sleep 1
 for st in "Building" "Polish" "Shipped"; do tap_text "$st"; sleep 3; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   if adb shell cat /sdcard/ui.xml | grep -q "Being built or reworked\|Built; refining on the Fold\|Merged and living on the Fold"; then shot "workshop-$st"; adb shell input keyevent KEYCODE_BACK; sleep 2; break; fi; done
 tap_text "Holding basket"; sleep 3; shot workshop-basket; adb shell input keyevent KEYCODE_BACK; sleep 2
+# Waiting to start (18 Dec 2026): a demonstration idea's sheet, with the message that starts it, in every
+# shape of the Fold; then its row in the Workshop
+adb shell am force-stop $PKG
+adb shell am start -n $PKG/.MainActivity --es waiting preview; sleep 12; shot waiting-idea
+tap_text "Copy"; sleep 2; shot waiting-copied
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb shell cat /sdcard/ui.xml | grep -q "Copied. Now paste it" || { echo "::error::Waiting to start: the message wasn't copied"; waitfail=1; }
+adb shell input tap 540 130; sleep 2; adb shell input swipe 540 1700 540 1000 300; sleep 1; shot workshop-waiting   # the scrim closes the sheet
+adb shell settings put system accelerometer_rotation 0
+for shape in "cover-portrait 823x1920 320 0" "cover-landscape 823x1920 320 1" "main-portrait 1503x1568 280 0" "main-landscape 1503x1568 280 1"; do set -- $shape
+  adb shell am force-stop $PKG; adb shell wm size $2; adb shell wm density $3; adb shell settings put system user_rotation $4; sleep 3
+  adb shell am start -n $PKG/.MainActivity --es waiting preview; sleep 10; shot "waiting-$1"
+done
+adb shell settings put system user_rotation 0; adb shell wm size reset; adb shell wm density reset; sleep 3
+adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity; sleep 15
 # Telaio: the Kit row ("Kit main 1a2b3c4") and its sheet, every app with its Kit
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 kb=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -F 'text="Kit main' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
@@ -36,3 +51,4 @@ bash tools/shapes.sh
 
 adb logcat -d > app-log.txt
 if crashed; then echo "::error::Officina crashed"; exit 1; fi
+if [ -n "$waitfail" ]; then exit 1; fi

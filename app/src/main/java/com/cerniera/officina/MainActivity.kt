@@ -59,6 +59,11 @@ class MainActivity : Activity() {
     private val io = Executors.newFixedThreadPool(4)
     private var benches: List<Bench> = emptyList()
     private var basket: List<Idea> = emptyList()
+    /** Ideas sent into development and not yet recorded as built, each with how far it has got (18 Dec 2026). */
+    private var decided: List<Pair<Decided, Standing>> = emptyList()
+    /** Whether BASKET.md has been read since Officina opened: without it, an empty list is no news at all. */
+    private var bookRead = false
+    @Volatile private var decidedNext: List<Pair<Decided, Standing>>? = null
     /** The studio's site, by repo name in lower case: what the public sees of each app. */
     private var site: Map<String, SiteApp> = emptyMap()
     /** Telaio: Kit main's newest commit, and where each app's Kit stands against it, by repo. */
@@ -98,6 +103,13 @@ class MainActivity : Activity() {
      * charger and the night. A pass only ever installs newer green builds from main.
      */
     private fun hook(i: Intent?) {
+        // A demonstration idea, for the emulator (GitHub turns it away without a token): saved nowhere,
+        // and gone at the next read that succeeds
+        if (i?.getStringExtra("waiting") == "preview") content.post {
+            val one = Decided("Esempio", "a demonstration idea, with a line long enough to wrap: on the charger, the app shows the hours put back and the time there'll be enough for your usual day",
+                java.time.LocalDate.now().minusDays(1), "Riserva") to Standing(Progress.WAITING, "Nothing in Riserva names it yet")
+            decided = listOf(one); render(); openDecided(one.first, one.second)
+        }
         when (i?.getStringExtra("tagliando")) {
             "preview" -> Tagliando.preview(this)
             "now" -> io.execute { runCatching { Tagliando.pass(applicationContext) }; runOnUiThread { if (!isDestroyed) render() } }
@@ -141,7 +153,8 @@ class MainActivity : Activity() {
                 // One request lists every repo with its last push. Only apps pushed to since they were
                 // last read, or whose run was still going, are asked about again; the rest come from
                 // what was kept. A quiet refresh costs one request instead of thirty-odd.
-                val rack = GitHub.repos(this).filter { !it.archived && it.name !in NOT_APPS }.map { r ->
+                val repos = GitHub.repos(this)
+                val rack = repos.filter { !it.archived && it.name !in NOT_APPS }.map { r ->
                     io.submit<Bench?> {
                         val name = r.name
                         val fresh = Read.needed(this, name, r.pushed, known[name]?.run)
@@ -184,18 +197,33 @@ class MainActivity : Activity() {
                 autoNext = (runCatching { GitHub.telaioAuto(this) }.getOrNull() ?: auto) to
                     (runCatching { GitHub.telaioPaused(this) }.getOrNull() ?: autoPaused)
                 // The basket failing to read keeps the last one known, never sinks the rack
-                Triple(rack, runCatching { GitHub.basket(this) }.getOrDefault(basket), runCatching { onSite.get() }.getOrDefault(site))
+                val book = runCatching { GitHub.basketFile(this)?.text }.getOrNull()
+                if (book != null) decidedNext = standings(book, repos.map { it.name }, rack)
+                Triple(rack, book?.let { Stages.basket(it) } ?: basket, runCatching { onSite.get() }.getOrDefault(site))
             }
             runOnUiThread {
                 loading = false
                 kitNext?.let { (m, w) -> kitMain = m; weaves = w }; kitNext = null
                 autoNext?.let { (a, p) -> auto = a; autoPaused = p }; autoNext = null
+                decidedNext?.let { decided = it; bookRead = true }; decidedNext = null
                 result.onSuccess { (b, k, w) -> site = w; benches = b.map { it.copy(title = title(it.repo, w)) }; basket = k; error = null; if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
                     .onFailure { e -> error = if (e is GitHub.Limited || e.cause is GitHub.Limited) limitWords((e as? GitHub.Limited ?: e.cause as GitHub.Limited).resetAt) else (e.message ?: "Couldn't reach GitHub") }
                 if (!isDestroyed) render()
             }
         }
     }
+
+    /** How far each idea sent into development has got, asking only about those not yet recorded as built. */
+    private fun standings(book: String, repos: List<String>, rack: List<Bench>): List<Pair<Decided, Standing>> =
+        Stages.decided(book).filter { it.built == null }.map { d ->
+            val bench = rack.firstOrNull { Stages.same(it.repo, d.host ?: d.name) || Stages.same(it.title, d.host ?: d.name) }
+            val repo = bench?.repo ?: repos.firstOrNull { Stages.same(it, d.host ?: d.name) }
+            d to if (d.host == null) Stages.standingAlone(d, repo != null, bench?.onMain != null)
+            else repo?.let { r -> runCatching { GitHub.work(this, r, d.day ?: java.time.LocalDate.now().minusDays(60)) }.getOrNull() }?.let { Stages.standing(d, it) }
+                // Couldn't be read now: the last answer stands, or else it says so rather than vanishing
+                ?: decided.firstOrNull { it.first.name == d.name }?.second
+                ?: Standing(Progress.WAITING, "${d.host} couldn't be read just now")
+        }
 
     private fun limitWords(at: Long) = "GitHub's hourly limit is reached until " +
         java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) + ". A token raises it (Settings, below)."
@@ -568,13 +596,22 @@ class MainActivity : Activity() {
         val card = Card(this)
         val byStage = shown().groupBy { placed(it).stage }
         Stage.values().forEach { st ->
-            val names = if (st == Stage.BASKET) Stages.byAge(basket).map { it.name } else byStage[st].orEmpty().map { it.title }
+            val names = when (st) {
+                Stage.BASKET -> Stages.byAge(basket).map { it.name }
+                Stage.WAITING -> waiting().map { it.first.name }
+                Stage.BUILDING -> byStage[st].orEmpty().map { it.title } + underway(byStage[st].orEmpty()).map { it.first.name }
+                else -> byStage[st].orEmpty().map { it.title }
+            }
             val sub = when {
                 // The basket by the app each idea would join (10 Dec 2026): "Indagine: Albo, Reperto"
                 names.isNotEmpty() && st == Stage.BASKET -> Stages.grouped(basket, basketSort()).joinToString("\n") { (g, l) -> g + ": " + l.joinToString(", ") { it.name } } +
                     (basketSummary()?.let { "\n$it" } ?: "")
+                // As the basket reads: "Riserva: Rifornimento"
+                names.isNotEmpty() && st == Stage.WAITING -> waiting().groupBy { it.first.host ?: "New apps" }.toList()
+                    .joinToString("\n") { (g, l) -> g + ": " + l.joinToString(", ") { it.first.name } }
                 names.isNotEmpty() -> names.joinToString(", ")
                 loading && benches.isEmpty() -> "Reading the studio…"
+                st == Stage.WAITING -> if (bookRead) "Nothing waiting: every idea you sent on has been started" else "The holding basket couldn't be read yet"
                 else -> "Nothing here"
             }
             // The basket counts against its cap (9 Dec 2026): "13 of 13"
@@ -585,6 +622,71 @@ class MainActivity : Activity() {
             card.row(row)
         }
         return card
+    }
+
+    /** Ideas sent into development that nothing has been done about yet. */
+    private fun waiting() = decided.filter { it.second.progress == Progress.WAITING }
+
+    /** Ideas being built whose app isn't itself among [building] yet (a branch with no build on it, say). */
+    private fun underway(building: List<Bench>) = decided.filter { (d, s) ->
+        s.progress == Progress.BUILDING && building.none { Stages.same(it.title, d.host ?: d.name) || Stages.same(it.repo, d.host ?: d.name) }
+    }
+
+    /** A decided idea's row: its lamp, its name, and why it stands where it does. */
+    private fun decidedRow(s: Sheet, one: Pair<Decided, Standing>): View {
+        val (d, at) = one
+        return lampRow(progressLamp(at.progress), Row(this, d.name, at.why, endValue("›", Kit.CHAMPAGNE)) { s.dismiss(); openDecided(d, at) })
+    }
+
+    private fun progressLamp(p: Progress) = when (p) { Progress.WAITING -> Kit.WARN; Progress.BUILDING -> Kit.CHAMPAGNE; Progress.BUILT -> Kit.GOOD }
+
+    /**
+     * An idea sent into development (18 Dec 2026). Saying yes starts nothing by itself, so while it waits
+     * this holds the message that does: copy it, paste it into Claude. It stays until work names it.
+     */
+    private fun openDecided(d: Decided, at: Standing) {
+        val today = java.time.LocalDate.now()
+        var builtArmed = false
+        val waits = at.progress == Progress.WAITING
+        val message = Stages.startMessage(d)
+        val next = text("Copy the message, then paste it into a new chat in the Cerniera-studio project.", 14f, Kit.INK).apply { setPadding(px(4), 0, px(4), px(10)) }
+        // Copy sits beside the title, so it is in reach on the cover, upright or turned, without scrolling
+        val copy: Pair<String, (Sheet) -> Unit>? = if (!waits) null else "Copy" to { _ ->
+            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                .setPrimaryClip(android.content.ClipData.newPlainText("Start ${d.name}", message))
+            next.text = "Copied. Now paste it into a new chat in the Cerniera-studio project."
+            next.setTextColor(Kit.GOOD)
+        }
+        sheet = Sheet.show(this, d.name, onClose = { sheet = null; render() }, action = copy) { s ->
+            s.body.addView(lampRow(progressLamp(at.progress), text(when (at.progress) {
+                Progress.WAITING -> "Waiting to start"; Progress.BUILDING -> "Being built"; Progress.BUILT -> "Built"
+            }, 14f, Kit.INK, 500).apply { setPadding(px(10), 0, 0, 0) }), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(10) })
+            s.body.addView(text(d.host?.let { "Joins $it" } ?: "An app of its own", 13.5f, Kit.CHAMPAGNE, 500).apply { setPadding(px(4), 0, px(4), px(6)) })
+            // While it waits the message below says what it is; no need to say it twice
+            if (!waits && d.line.isNotBlank()) s.body.addView(text(d.line.replaceFirstChar { it.uppercase() }, 15f, Kit.INK).apply { setPadding(px(4), 0, px(4), px(8)) })
+            val since = d.day?.let { "Into development " + it.format(dayWords) + " (" + agoWord(java.time.temporal.ChronoUnit.DAYS.between(it, today).coerceAtLeast(0)) + ")\n" }.orEmpty()
+            s.body.addView(text(since + at.why, 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(16)) })
+            if (waits) {
+                s.body.addView(next)
+                s.body.addView(text(message, 14.5f, Kit.INK).apply {
+                    setPadding(px(18), px(16), px(18), px(16))
+                    background = rounded(Kit.GROUND, px(20).toFloat(), Kit.HAIRLINE, px(1))
+                    setTextIsSelectable(true)
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(6) })
+                s.body.addView(text("${d.name} stays here until work on it begins, then moves to Building by itself.",
+                    12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), px(14)) })
+            }
+            if (Token.get(this) != null) {
+                lateinit var done: TextView
+                done = primary("It's already built", filled = false) {
+                    if (!builtArmed) { builtArmed = true; done.text = "Tap again: ${d.name} is on main"; done.setTextColor(Kit.CHAMPAGNE); return@primary }
+                    basketChange(s, "Basket: ${d.name} built (Officina)", "${d.name} recorded as built") { Stages.built(it, d.name, today) }
+                }
+                s.body.addView(done)
+                s.body.addView(text("Only needed if the work went onto main under another name, so Officina couldn't recognise it.",
+                    12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), 0) })
+            }
+        }
     }
 
     private fun stage(st: Stage, list: List<Bench>) {
@@ -604,9 +706,12 @@ class MainActivity : Activity() {
                 s.body.addView(ideas)
                 fill(basketSort())
                 return@show
-            } else list.forEach { b ->
-                val why = placed(b).why
-                card.row(Row(this, b.title, why, endValue("›", Kit.CHAMPAGNE)) { s.dismiss(); choose(b) }.apply { subView.text = flagBranches(why) })
+            } else {
+                list.forEach { b ->
+                    val why = placed(b).why
+                    card.row(Row(this, b.title, why, endValue("›", Kit.CHAMPAGNE)) { s.dismiss(); choose(b) }.apply { subView.text = flagBranches(why) })
+                }
+                (if (st == Stage.WAITING) waiting() else if (st == Stage.BUILDING) underway(list) else emptyList()).forEach { card.row(decidedRow(s, it)) }
             }
             s.body.addView(card)
         }
@@ -755,7 +860,7 @@ class MainActivity : Activity() {
             })
             s.body.addView(text("Counts as a look: the lamp goes back to green.", 12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), px(14)) })
             s.body.addView(primary("Into development", filled = false) { whereBuilt(s, i, today) })
-            s.body.addView(text("Leaves the basket. Next you say where it's being built, so its Bottega card follows it there.", 12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), px(14)) })
+            s.body.addView(text("Leaves the basket for Waiting to start. Next you say where it belongs, then you get the message that starts it in Claude.", 12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), px(14)) })
             lateinit var drop: TextView
             drop = primary("Drop", filled = false) {
                 if (!dropArmed) { dropArmed = true; drop.text = "Tap again to drop ${i.name}"; drop.setTextColor(Kit.ROSSO); return@primary }
@@ -767,38 +872,47 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Into development, second step (10 Dec 2026): where the idea is being built. The answer goes in its
-     * line under "Left the basket", and the Bottega sync moves or archives its card by it.
+     * Into development, second step (10 Dec 2026): where the idea is to be built. The answer goes in its
+     * line under "Left the basket", and the Bottega sync moves or archives its card by it. Then its own
+     * sheet opens with the message that starts the work (18 Dec 2026): saying yes builds nothing by itself.
      */
     private fun whereBuilt(s: Sheet, i: Idea, today: java.time.LocalDate) {
         s.body.removeAllViews()
-        s.body.addView(text("Where is ${i.name} being built?", 15f, Kit.INK, 500).apply { setPadding(px(4), 0, px(4), px(4)) })
-        s.body.addView(text("Inside one of the apps, its card waits in Building until that app's work is on main, then leaves the board. As its own app, the app's card takes over.",
+        s.body.addView(text("Where does ${i.name} belong?", 15f, Kit.INK, 500).apply { setPadding(px(4), 0, px(4), px(4)) })
+        s.body.addView(text("Nothing is built yet: next you get the message that starts it. Its Bottega card stays on the board until ${i.name} itself is on main.",
             13f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(14)) })
         s.body.addView(primary("Its own app") {
-            basketChange(s, "Basket: ${i.name} into development as its own app (Officina)", "${i.name} left the basket, as its own app") {
+            basketChange(s, "Basket: ${i.name} into development as its own app (Officina)", "${i.name} is waiting to start", { started(i, today, null) }) {
                 Stages.leave(it, i.name, today, dropped = false)
             }
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(10) })
         // The app it was meant to join comes first
         benches.filter { !it.retired }.sortedWith(compareBy<Bench> { !it.title.equals(i.home, ignoreCase = true) }.thenBy { it.title.lowercase() }).forEach { b ->
             s.body.addView(primary("In ${b.title}", filled = false) {
-                basketChange(s, "Basket: ${i.name} into development in ${b.title} (Officina)", "${i.name} left the basket, into ${b.title}") {
+                basketChange(s, "Basket: ${i.name} into development in ${b.title} (Officina)", "${i.name} is waiting to start, in ${b.title}", { started(i, today, b.title) }) {
                     Stages.leave(it, i.name, today, dropped = false, host = b.title)
                 }
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(8) })
         }
     }
 
-    /** Saves one change to BASKET.md on main, then reads the studio again. */
-    private fun basketChange(s: Sheet, message: String, done: String, edit: (String) -> String?) {
+    /** Just sent into development: shown as waiting straight away, with its message open. */
+    private fun started(i: Idea, today: java.time.LocalDate, host: String?) {
+        val one = Decided(i.name, i.line, today, host) to Standing(Progress.WAITING, if (host == null) "It has no repo yet" else "Nothing in $host names it yet")
+        basket = basket.filter { it.name != i.name }
+        decided = listOf(one) + decided.filter { it.first.name != i.name }
+        openDecided(one.first, one.second)
+    }
+
+    /** Saves one change to BASKET.md on main, then reads the studio again. [then] follows a change that was saved. */
+    private fun basketChange(s: Sheet, message: String, done: String, then: () -> Unit = {}, edit: (String) -> String?) {
         toastLine("Saving to BASKET.md")
         io.execute {
             val r = runCatching { GitHub.editBasket(this, message, edit) }
             runOnUiThread {
                 toastLine(r.fold({ done }, { "Not saved: ${it.message}" }))
                 if (r.isSuccess) {
-                    s.dismiss(); loadedAt = 0; load()
+                    s.dismiss(); then(); loadedAt = 0; load()
                 }
             }
         }
@@ -1065,8 +1179,9 @@ class MainActivity : Activity() {
         const val LIFT_WATCH_MS = 90_000L
 
         val NOTES = listOf(
-            "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
+            "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. Waiting to start is the ideas you sent into development that no work names yet. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
             "The holding basket" to "Up to 13 undecided ideas, grouped by the app each would join (or New apps). Each shows two figures: how long it has been in the basket, and when you last looked at it. The lamp follows the second: green under 7 days, amber 7 to 13, rosso 14 or more and ready for a decision. Order them by last look or by time in the basket with the switch at the top. Tap an idea to keep it for now (the lamp goes back to green), send it into development, or drop it; the change is saved to BASKET.md on main, so it needs the token with Contents write. At 13 the basket is full: one idea leaves before another goes in.",
+            "Into development" to "Saying yes doesn't start the work by itself. The idea moves to Waiting to start and gives you the message that does: copy it and paste it into a new chat in the Cerniera-studio project. Officina then watches the app it belongs to for a pull request, a branch or a change on main with the idea's name, and moves it to Building, then off the list once it is on main.",
             "Tagliando" to "While the Fold is charging, resting and on Wi-Fi, Officina installs each app's newest green build from main: only builds from main whose run passed, only for apps already on the phone, and never an older build than the phone has. Branch builds are never installed overnight. Sveglia is left alone when an alarm is due within two hours, and Officina updates itself last. In the morning one line above the rack says what was updated; Settings has the full account and the switch.",
             "Telaio" to "The Kit each app is built on: the Kit commit its main pins, and how far that is behind Kit main. Every app follows Kit main by itself (12 Dec 2026): the Kit's Telaio workflow brings each Kit change to Collaudo first, then to every other app a day after it reaches Collaudo's main, or straight away when you tap Release in the Telaio sheet. Each bring-up moves only the app's Kit pin, on a branch named telaio-kit-…; the app's own build and tests run there, and once every run is green it is merged into main and the branch removed. A red run, or a merge conflict, leaves it on the branch, main untouched, said in amber; a red Collaudo holds every other app back. Kit changes no app builds (text, workflows, the lab) move nothing and count as current. Pause holds everything until you resume. An app pinned to a Kit commit not yet on Kit main is never moved. Release and Pause need the token with Actions: Read and write; the workflow itself needs the TELAIO_TOKEN secret in the Kit repo.",
             "Reading again" to "Officina reads the studio when you open it, and again after two minutes away. Tap the pill at the top to read it now.",
