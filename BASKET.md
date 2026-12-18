@@ -12,6 +12,7 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 - **Cucitura** (added 2026-11-23; reviewed 2026-12-09; for Fold Taskbar): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
 - **Istanza** (added 2026-12-11; for Indagine): Gazette corporate insolvency notices, winding-up petitions first, in every dossier and the watchlist; a petition is advertised before the Companies House register changes, needs no key, and fetching the whole day's notices means no company you're looking at leaves the phone
 - **Trefolo** (added 2026-12-14; for Nodo): a reminder can hold a short list; typing "Pack: passport, charger" ties one knot with two strands; today a knot holds one line of text
+- **Deroga** (added 2026-12-18; for Sveglia): a one-off exemption from a rule: roll the next alarm for tomorrow alone, earlier, later or not at all; the repeating alarm never changes, and the ordinary time returns by itself the day after
 
 ## Left the basket
 
