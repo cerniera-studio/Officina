@@ -174,8 +174,22 @@ object GitHub {
             .map { "#" + it.optInt("number") + " " + (it.optJSONObject("head")?.optString("ref") ?: "") }
     }
 
-    /** The holding basket: BASKET.md in Officina's own repo, read on every refresh (an unchanged file costs nothing). */
-    fun basket(c: Context): List<Idea> = basketFile(c)?.let { Stages.basket(it.text) } ?: emptyList()
+    /**
+     * What [repo] shows since [day] for the ideas sent into it (18 Dec 2026): pull requests, branches and
+     * main's commits. Asked only for an app with an idea not yet recorded as built: three requests, and
+     * nothing when unchanged. Null when the repo can't be read.
+     */
+    fun work(c: Context, repo: String, day: java.time.LocalDate): Work? {
+        fun list(path: String) = get(c, "/repos/${slug(repo)}/$path")?.let { JSONArray(it) }?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        val pulls = list("pulls?state=all&sort=created&direction=desc&per_page=50") ?: return null
+        val branches = list("branches?per_page=100") ?: return null
+        val commits = list("commits?since=${day}T00:00:00Z&per_page=100") ?: return null
+        return Work(pulls.map {
+            val merged = it.optString("merged_at").takeIf { s -> s.isNotBlank() && s != "null" }
+            Pull(it.optInt("number"), it.optString("title"), it.optJSONObject("head")?.optString("ref").orEmpty(), it.optString("state") == "open",
+                merged?.let { m -> runCatching { java.time.LocalDate.parse(m.take(10)) }.getOrNull() })
+        }, branches.map { it.optString("name") }, commits.map { it.optJSONObject("commit")?.optString("message").orEmpty().lineSequence().firstOrNull().orEmpty() })
+    }
 
     /** BASKET.md and the version GitHub holds, needed to save a change back. */
     fun basketFile(c: Context): ChecksFile? {
@@ -191,7 +205,7 @@ object GitHub {
         val path = "/repos/$ORG/officina/contents/BASKET.md"
         cacheFile(c, path).delete()
         val file = basketFile(c) ?: throw java.io.IOException("BASKET.md couldn't be read")
-        val text = edit(file.text) ?: throw java.io.IOException("It's no longer in the basket")
+        val text = edit(file.text) ?: throw java.io.IOException("its line in BASKET.md has changed or gone")
         putFile(c, "officina", "BASKET.md", text, file.sha, message)
     }
 

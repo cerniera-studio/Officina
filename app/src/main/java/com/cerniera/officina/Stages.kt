@@ -9,11 +9,13 @@ package com.cerniera.officina
  * - Polish: on main, with lines still to see on the Fold.
  * - Shipped: on main, nothing left to see.
  * - Holding basket: undecided ideas, kept in BASKET.md in this repo (they have no repo yet).
+ * - Waiting to start: ideas sent into development that no work in their app's repo names yet (18 Dec 2026).
  *
  * Retired apps have no stage here: they are never shown or named in the app (29 Nov 2026).
  */
 enum class Stage(val title: String, val line: String) {
     BASKET("Holding basket", "Undecided: re-review before building"),
+    WAITING("Waiting to start", "You said yes; no work on them has begun"),
     BUILDING("Building", "Being built or reworked"),
     POLISH("Polish", "Built; refining on the Fold"),
     SHIPPED("Shipped", "Merged and living on the Fold"),
@@ -34,6 +36,23 @@ data class Idea(val name: String, val line: String, val added: java.time.LocalDa
 
     companion object { const val NEW_APP = "new app" }
 }
+
+/**
+ * An idea sent into development (18 Dec 2026): its line under "## Left the basket". [host] is the app it
+ * is built in, or null for an app of its own; [built] is the day it was recorded as on main, if it was.
+ */
+data class Decided(val name: String, val line: String, val day: java.time.LocalDate?, val host: String?, val built: java.time.LocalDate? = null)
+
+/** One pull request, as far as an idea needs it. [merged] is the day it went into main, if it did. */
+data class Pull(val number: Int, val title: String, val branch: String, val open: Boolean, val merged: java.time.LocalDate?)
+
+/** What a repo shows since an idea was decided: its pull requests, its branches, and main's commits (first lines). */
+data class Work(val pulls: List<Pull>, val branches: List<String>, val commits: List<String>)
+
+enum class Progress { WAITING, BUILDING, BUILT }
+
+/** How far a decided idea has got, and the plain reason why. */
+data class Standing(val progress: Progress, val why: String)
 
 /** How the basket sheet orders its ideas (10 Dec 2026). */
 enum class BasketSort(val label: String) { LAST_LOOK("Last look"), IN_BASKET("Time in basket") }
@@ -191,6 +210,76 @@ object Stages {
             }
         }
         return lines.joinToString("\n")
+    }
+
+    // ---- Ideas sent into development (18 Dec 2026) -------------------------------------------------
+
+    /** Every "(into development …)" line under "## Left the basket", with its index in [text]. */
+    private fun decidedLines(text: String): List<Pair<Int, Decided>> {
+        val lines = text.lines()
+        val head = lines.indexOfFirst { it.trim().startsWith("## ") && it.contains("left", ignoreCase = true) }
+        if (head < 0) return emptyList()
+        val end = (head + 1 until lines.size).firstOrNull { lines[it].trim().startsWith("## ") } ?: lines.size
+        return (head + 1 until end).mapNotNull { i ->
+            val m = ITEM.find(lines[i]) ?: return@mapNotNull null
+            val meta = m.groupValues[2]
+            if (!meta.trim().startsWith("into development", ignoreCase = true)) return@mapNotNull null
+            val host = meta.split(';').map { it.trim() }.firstOrNull { it.startsWith("in ", ignoreCase = true) }?.substring(3)?.trim()?.ifBlank { null }
+            i to Decided(m.groupValues[1].trim(), m.groupValues[3].trim(), date(meta, "development"), host, date(meta, "built"))
+        }
+    }
+
+    fun decided(text: String): List<Decided> = decidedLines(text).map { it.second }
+
+    /** One app, however its name is written: "Fold Widgets", "fold-widgets" and "FoldWidgets". */
+    fun same(a: String, b: String): Boolean = norm(a) == norm(b)
+    private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+    /**
+     * Whether [text] (a branch, a title, a commit) names the idea, as whole words: "fino-in-fondo" and
+     * "Fino in fondo: …" both name Fino in fondo, but "Albore" doesn't name Albo.
+     */
+    fun names(text: String, idea: String): Boolean {
+        val words = idea.trim().split(Regex("[\\s_-]+")).joinToString("[\\s_-]+") { Regex.escape(it) }
+        return Regex("(?<![\\p{L}\\p{N}])$words(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(text)
+    }
+
+    /** A commit that keeps the basket's own book ("Basket: Faro into development"), or undoes work, builds nothing. */
+    private fun counts(commit: String) = !commit.contains("basket", ignoreCase = true) && !commit.trim().startsWith("Revert", ignoreCase = true)
+
+    /**
+     * How far an idea built inside [Decided.host] has got: by what that app's repo says about the idea
+     * itself, never by whether the app happens to be on main. An open pull request comes first, then work
+     * on main, then a branch; with none of them, it is waiting to start.
+     */
+    fun standing(d: Decided, w: Work): Standing {
+        val host = d.host ?: d.name
+        if (d.built != null) return Standing(Progress.BUILT, "On $host's main since ${d.built}")
+        val pulls = w.pulls.filter { names(it.title, d.name) || names(it.branch, d.name) }
+        pulls.firstOrNull { it.open }?.let { return Standing(Progress.BUILDING, "Open in $host: #${it.number} ${it.branch}") }
+        pulls.firstOrNull { it.merged != null && (d.day == null || !it.merged.isBefore(d.day)) }
+            ?.let { return Standing(Progress.BUILT, "On $host's main: #${it.number} ${it.branch}") }
+        if (w.commits.any { counts(it) && names(it, d.name) }) return Standing(Progress.BUILT, "On $host's main")
+        w.branches.firstOrNull { it != "main" && names(it, d.name) }?.let { return Standing(Progress.BUILDING, "Started in $host on branch $it") }
+        return Standing(Progress.WAITING, "Nothing in $host names it yet")
+    }
+
+    /** The same for an idea that is an app of its own: whether its repo exists, and has a build on main. */
+    fun standingAlone(d: Decided, hasRepo: Boolean, onMain: Boolean): Standing = when {
+        d.built != null || onMain -> Standing(Progress.BUILT, "${d.name} has a build on main")
+        hasRepo -> Standing(Progress.BUILDING, "${d.name} has a repo, no build on main yet")
+        else -> Standing(Progress.WAITING, "It has no repo yet")
+    }
+
+    /** The message that starts the work, ready to paste into Claude: Mechack's own wording, with the idea's line. */
+    fun startMessage(d: Decided): String =
+        "Start development of the following idea taken from the Holding Basket:\n\n${d.name} (" + (d.host?.let { "for $it" } ?: "its own app") + ")" +
+            (if (d.line.isBlank()) "" else ": ${d.line}")
+
+    /** BASKET.md with [name] recorded as built on [day], or null if it isn't there or already is. */
+    fun built(text: String, name: String, day: java.time.LocalDate): String? {
+        val at = decidedLines(text).firstOrNull { it.second.name.equals(name, ignoreCase = true) && it.second.built == null }?.first ?: return null
+        return text.lines().mapIndexed { i, l -> if (i == at) l.replaceFirst(")", "; built $day)") else l }.joinToString("\n")
     }
 
     /** BASKET.md with [name] marked as looked at and kept on [day], or null if it isn't there. */

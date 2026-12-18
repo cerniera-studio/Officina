@@ -12,6 +12,8 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [ ] The four stages each name the right apps (Cielo under Building while its newest build is on a branch)
 - [ ] Tapping a stage lists each app with its reason; tapping an app opens its bench
 - [ ] Holding basket lists the ideas in BASKET.md
+- [ ] After "Into development", the idea's sheet opens on Waiting to start, and Copy the message pastes into Claude
+- [ ] Waiting to start names the idea until work on it begins; it then shows under Building
 - [ ] Tapping the pill reads the studio again; Settings holds only the token, with "read … ago" by the version
 
 ## The site

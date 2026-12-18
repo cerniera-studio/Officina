@@ -99,4 +99,42 @@ class StagesTest {
         // Keeping keeps the home
         assertEquals(true, Stages.kept(text, "Albo", day("2026-12-10"))!!.contains("- **Albo** (added 2026-12-04; reviewed 2026-12-10; for Indagine): the register"))
     }
+
+    @Test fun namesAnIdea() {
+        listOf("fino-in-fondo", "claude/fino-in-fondo-x1", "Fino in fondo: every list", "Merge pull request #7 from cerniera-studio/fino-in-fondo")
+            .forEach { assertEquals(it, true, Stages.names(it, "Fino in fondo")) }
+        assertEquals(true, Stages.names("basket_albo", "Albo"))
+        assertEquals(false, Stages.names("Albore: first light", "Albo"))
+    }
+
+    @Test fun decidedIdeas() {
+        val text = "## In the basket\n- **Faro** (added 2026-11-23): a lamp\n\n## Left the basket\n\nHow each left.\n\n" +
+            "- **Rifornimento** (into development 2026-12-17; in Riserva): on the charger\n- **Albo** (into development 2026-12-10; in Indagine; built 2026-12-11): the register (FCA)\n" +
+            "- **Stemma** (into development 2026-12-10; own app): icons\n- **Vaglio** (dropped 2026-12-09): a sieve\n"
+        assertEquals(listOf(Decided("Rifornimento", "on the charger", day("2026-12-17"), "Riserva"),
+            Decided("Albo", "the register (FCA)", day("2026-12-10"), "Indagine", day("2026-12-11")),
+            Decided("Stemma", "icons", day("2026-12-10"), null)), Stages.decided(text))
+        val done = Stages.built(text, "rifornimento", day("2026-12-19"))!!
+        assertEquals(true, done.contains("- **Rifornimento** (into development 2026-12-17; in Riserva; built 2026-12-19): on the charger"))
+        assertEquals(null, Stages.built(done, "Rifornimento", day("2026-12-20")))
+        assertEquals(null, Stages.built(text, "Vaglio", day("2026-12-20")))
+        assertEquals("Start development of the following idea taken from the Holding Basket:\n\nRifornimento (for Riserva): on the charger", Stages.startMessage(Stages.decided(text)[0]))
+    }
+
+    @Test fun standings() {
+        val d = Decided("Rifornimento", "", day("2026-12-17"), "Riserva")
+        fun at(pulls: List<Pull> = emptyList(), branches: List<String> = listOf("main"), commits: List<String> = emptyList()) = Stages.standing(d, Work(pulls, branches, commits)).progress
+        // The host being on main, with work of its own, says nothing about the idea
+        assertEquals(Progress.WAITING, at(listOf(Pull(10, "Andatura", "andatura", false, day("2026-12-10"))), commits = listOf("Kit up to 389596b")))
+        assertEquals(Progress.BUILDING, at(branches = listOf("main", "rifornimento")))
+        assertEquals(Progress.BUILDING, at(listOf(Pull(12, "Rifornimento: hours put back", "charge", true, null)), commits = listOf("Rifornimento: first part")))
+        assertEquals(Progress.BUILT, at(listOf(Pull(12, "On the charger", "rifornimento", false, day("2026-12-19")))))
+        assertEquals(Progress.WAITING, at(listOf(Pull(12, "On the charger", "rifornimento", false, null))))
+        assertEquals(Progress.BUILT, at(branches = listOf("main", "rifornimento"), commits = listOf("Rifornimento: hours put back")))
+        assertEquals(Progress.WAITING, at(commits = listOf("Basket: Rifornimento into development in Riserva (Officina)", "Revert \"Rifornimento\"")))
+        val alone = Decided("Faro", "", null, null)
+        assertEquals(listOf(Progress.WAITING, Progress.BUILDING, Progress.BUILT),
+            listOf(Stages.standingAlone(alone, false, false), Stages.standingAlone(alone, true, false), Stages.standingAlone(alone, true, true)).map { it.progress })
+        assertEquals(true, Stages.same("Fold Widgets", "fold-widgets"))
+    }
 }

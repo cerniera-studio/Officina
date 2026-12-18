@@ -15,6 +15,11 @@ adb shell input swipe 540 700 540 1900 300; sleep 1
 for st in "Building" "Polish" "Shipped"; do tap_text "$st"; sleep 3; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   if adb shell cat /sdcard/ui.xml | grep -q "Being built or reworked\|Built; refining on the Fold\|Merged and living on the Fold"; then shot "workshop-$st"; adb shell input keyevent KEYCODE_BACK; sleep 2; break; fi; done
 tap_text "Holding basket"; sleep 3; shot workshop-basket; adb shell input keyevent KEYCODE_BACK; sleep 2
+# Waiting to start (18 Dec 2026): the row, then its first idea's sheet with the message that starts it
+tap_text "Waiting to start"; sleep 3; shot workshop-waiting
+first=$(sed -n '/^## Left/,$p' BASKET.md | grep 'into development' | grep -v 'built 2\|own app' | head -1 | sed 's/^- \*\*\([^*]*\)\*\*.*/\1/')
+if [ -n "$first" ]; then tap_text "$first"; sleep 3; shot waiting-idea; tap_text "Copy the message"; sleep 2; shot waiting-copied; fi
+adb shell input keyevent KEYCODE_BACK; sleep 2
 # Telaio: the Kit row ("Kit main 1a2b3c4") and its sheet, every app with its Kit
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 kb=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -F 'text="Kit main' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')

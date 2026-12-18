@@ -1,7 +1,7 @@
 """The board sync's rules, on the same cases as StagesTest.kt. Run: python3 tools/test_bottega.py"""
 import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bottega import place, basket, retired, unticked, title, card_key, read, left, leaving
+from bottega import place, basket, retired, unticked, title, card_key, read, left, leaving, names, standing, mark_built
 
 
 class Rules(unittest.TestCase):
@@ -38,20 +38,44 @@ class Rules(unittest.TestCase):
                 "- **Approdo** (into development 2026-12-10; in Cielo): the weather there\n"
                 "- **Stemma** (into development 2026-12-10; own app): icons\n"
                 "- **Vaglio** (dropped 2026-12-09): a sieve\n- **Odd**: no bracket, ignored\n")
-        self.assertEqual(left(text), [("Approdo", "development", "Cielo", "2026-12-10"),
-                                      ("Stemma", "development", None, "2026-12-10"),
-                                      ("Vaglio", "dropped", None, "2026-12-09")])
+        self.assertEqual(left(text), [("Approdo", "development", "Cielo", "2026-12-10", None),
+                                      ("Stemma", "development", None, "2026-12-10", None),
+                                      ("Vaglio", "dropped", None, "2026-12-09", None)])
         self.assertEqual(left("## In the basket\n- **Faro**: a lamp\n"), [])
 
+    def test_names(self):
+        for t in ("fino-in-fondo", "claude/fino-in-fondo-x1", "Fino in fondo: every list", "Merge pull request #7 from cerniera-studio/fino-in-fondo"):
+            self.assertTrue(names(t, "Fino in fondo"), t)
+        self.assertTrue(names("basket_albo", "Albo"))
+        self.assertFalse(names("Albore: first light", "Albo"))
+
+    def test_standing(self):
+        s = lambda **k: standing("Rifornimento", "2026-12-17", "Riserva", k.get("pulls", []), k.get("branches", ["main"]), k.get("commits", []))[0]
+        # The host being on main, with work of its own, says nothing about the idea
+        self.assertEqual(s(commits=["Kit up to 389596b"], pulls=[(10, "Andatura", "andatura", False, "2026-12-10")]), "waiting")
+        self.assertEqual(s(branches=["main", "rifornimento"]), "building")
+        self.assertEqual(s(pulls=[(12, "Rifornimento: hours put back", "charge", True, None)], commits=["Rifornimento: first part"]), "building")
+        self.assertEqual(s(pulls=[(12, "On the charger", "rifornimento", False, "2026-12-19")]), "built")
+        self.assertEqual(s(pulls=[(12, "On the charger", "rifornimento", False, None)]), "waiting")  # closed, not merged
+        self.assertEqual(s(commits=["Rifornimento: hours put back"], branches=["main", "rifornimento"]), "built")
+        self.assertEqual(s(commits=["Basket: Rifornimento into development in Riserva (Officina)", 'Revert "Rifornimento"']), "waiting")
+
     def test_leaving(self):
-        want = {"Cielo": ("Shipped", "Build 60 on main"), "Sveglia": ("Building", "Open: #9 diurno"), "Riserva": ("Polish", "…")}
-        self.assertEqual(leaving("Vaglio", "dropped", None, want), ("archive", "Dropped"))
-        self.assertEqual(leaving("Approdo", "development", "Cielo", want), ("archive", "In Cielo, now on main"))
-        self.assertEqual(leaving("Andatura", "development", "riserva", want)[0], "archive")
-        self.assertEqual(leaving("Diurno", "development", "Sveglia", want), ("Building", "Being built in Sveglia"))
-        self.assertEqual(leaving("Nuovo", "development", "Nowhere", want)[0], "Building")
-        self.assertEqual(leaving("Lume", "development", "fold-widgets", {"Fold Widgets": ("Shipped", "")})[0], "archive")
-        self.assertEqual(leaving("Stemma", "development", None, want), ("Building", "Its own app, not on the board yet"))
+        self.assertEqual(leaving("dropped", None, None, None), ("archive", "Dropped"))
+        self.assertEqual(leaving("development", "Cielo", "2026-12-10", None), ("archive", "Built 2026-12-10 in Cielo"))
+        self.assertEqual(leaving("development", "Riserva", None, ("waiting", "w")), ("Building", "w"))
+        self.assertEqual(leaving("development", "Riserva", None, ("building", "b")), ("Building", "b"))
+        self.assertEqual(leaving("development", "Riserva", None, ("built", "m")), ("archive", "m"))
+        self.assertEqual(leaving("development", "Indagine", None, None)[0], "Building")
+        self.assertEqual(leaving("development", None, None, None), ("Building", "Its own app, not on the board yet"))
+
+    def test_mark_built(self):
+        text = "## In the basket\n- **Faro** (added 2026-11-23): a lamp\n\n## Left the basket\n- **Albo** (into development 2026-12-10; in Indagine): the register (FCA)\n- **Vaglio** (dropped 2026-12-09): a sieve\n"
+        out = mark_built(text, "albo", "2026-12-11")
+        self.assertIn("- **Albo** (into development 2026-12-10; in Indagine; built 2026-12-11): the register (FCA)\n", out)
+        self.assertEqual(left(out)[0], ("Albo", "development", "Indagine", "2026-12-10", "2026-12-11"))
+        for n in ("Albo",): self.assertIsNone(mark_built(out, n, "2026-12-12"))
+        for n in ("Vaglio", "Faro", "Coda"): self.assertIsNone(mark_built(text, n, "2026-12-12"))
 
     def test_repo_basket_reads(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
