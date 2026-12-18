@@ -61,6 +61,8 @@ class MainActivity : Activity() {
     private var basket: List<Idea> = emptyList()
     /** Ideas sent into development and not yet recorded as built, each with how far it has got (18 Dec 2026). */
     private var decided: List<Pair<Decided, Standing>> = emptyList()
+    /** Whether BASKET.md has been read since Officina opened: without it, an empty list is no news at all. */
+    private var bookRead = false
     @Volatile private var decidedNext: List<Pair<Decided, Standing>>? = null
     /** The studio's site, by repo name in lower case: what the public sees of each app. */
     private var site: Map<String, SiteApp> = emptyMap()
@@ -101,6 +103,13 @@ class MainActivity : Activity() {
      * charger and the night. A pass only ever installs newer green builds from main.
      */
     private fun hook(i: Intent?) {
+        // A demonstration idea, for the emulator (GitHub turns it away without a token): saved nowhere,
+        // and gone at the next read that succeeds
+        if (i?.getStringExtra("waiting") == "preview") content.post {
+            val one = Decided("Esempio", "a demonstration idea, with a line long enough to wrap: on the charger, the app shows the hours put back and the time there'll be enough for your usual day",
+                java.time.LocalDate.now().minusDays(1), "Riserva") to Standing(Progress.WAITING, "Nothing in Riserva names it yet")
+            decided = listOf(one); render(); openDecided(one.first, one.second)
+        }
         when (i?.getStringExtra("tagliando")) {
             "preview" -> Tagliando.preview(this)
             "now" -> io.execute { runCatching { Tagliando.pass(applicationContext) }; runOnUiThread { if (!isDestroyed) render() } }
@@ -196,7 +205,7 @@ class MainActivity : Activity() {
                 loading = false
                 kitNext?.let { (m, w) -> kitMain = m; weaves = w }; kitNext = null
                 autoNext?.let { (a, p) -> auto = a; autoPaused = p }; autoNext = null
-                decidedNext?.let { decided = it }; decidedNext = null
+                decidedNext?.let { decided = it; bookRead = true }; decidedNext = null
                 result.onSuccess { (b, k, w) -> site = w; benches = b.map { it.copy(title = title(it.repo, w)) }; basket = k; error = null; if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
                     .onFailure { e -> error = if (e is GitHub.Limited || e.cause is GitHub.Limited) limitWords((e as? GitHub.Limited ?: e.cause as GitHub.Limited).resetAt) else (e.message ?: "Couldn't reach GitHub") }
                 if (!isDestroyed) render()
@@ -602,7 +611,7 @@ class MainActivity : Activity() {
                     .joinToString("\n") { (g, l) -> g + ": " + l.joinToString(", ") { it.first.name } }
                 names.isNotEmpty() -> names.joinToString(", ")
                 loading && benches.isEmpty() -> "Reading the studio…"
-                st == Stage.WAITING -> "Nothing waiting: every idea you sent on has been started"
+                st == Stage.WAITING -> if (bookRead) "Nothing waiting: every idea you sent on has been started" else "The holding basket couldn't be read yet"
                 else -> "Nothing here"
             }
             // The basket counts against its cap (9 Dec 2026): "13 of 13"
