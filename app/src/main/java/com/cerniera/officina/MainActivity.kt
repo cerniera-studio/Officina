@@ -266,6 +266,9 @@ class MainActivity : Activity() {
     /** [turned]: the phone was folded or turned, so Giro composes itself again; otherwise a round on the glass is left be. */
     private fun render(turned: Boolean = false) {
         window.statusBarColor = Kit.GROUND; window.navigationBarColor = Kit.GROUND
+        // The clock and the bars' icons in ink on the day's ivory, where they were white on it (19 Dec 2026)
+        val ink = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (Kit.dark) 0 else ink, ink)
         if (giroOn && (giroDemo || benches.isNotEmpty())) {
             giro?.let { if (!turned || it.stands()) return }
             giro?.stop()

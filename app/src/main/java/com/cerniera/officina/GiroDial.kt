@@ -73,11 +73,15 @@ class GiroDial(c: Context, private val ring: Boolean) : View(c) {
 
     override fun onDraw(c: Canvas) { if (ring) dial(c) else rail(c) }
 
+    /** A material at full strength: a gradient takes on the opacity of whatever was painted before it. */
+    private fun metal(s: Shader) { paint.color = Color.BLACK; paint.shader = s }
+    private fun solid(colour: Int) { paint.shader = null; paint.color = colour }
+
     private fun rail(c: Canvas) {
         val h = height.toFloat(); val r = h * 0.17f
         val body = RectF(0.5f, h * 0.16f, width - 0.5f, h * 0.84f)
         // A milled bar with a lit upper edge and a groove for the lamps to sit in
-        paint.shader = LinearGradient(0f, body.top, 0f, body.bottom, intArrayOf(0xFF39342C.toInt(), 0xFF221E19.toInt(), 0xFF2B2721.toInt()), null, Shader.TileMode.CLAMP)
+        metal(LinearGradient(0f, body.top, 0f, body.bottom, intArrayOf(0xFF39342C.toInt(), 0xFF221E19.toInt(), 0xFF2B2721.toInt()), null, Shader.TileMode.CLAMP))
         c.drawRoundRect(body, body.height() / 2, body.height() / 2, paint)
         line.strokeWidth = context.px(1).toFloat()
         line.shader = LinearGradient(0f, body.top, 0f, body.bottom, 0x66F6E4BF, 0x14F6E4BF, Shader.TileMode.CLAMP)
@@ -93,11 +97,11 @@ class GiroDial(c: Context, private val ring: Boolean) : View(c) {
         glow.color = if (Kit.dark) 0xB0000000.toInt() else 0x50201810
         c.drawCircle(cx, cy + context.px(2), rad - context.px(2), glow)
         // Polished bezel: light from the upper left, its return at the lower right
-        paint.shader = SweepGradient(cx, cy, intArrayOf(0xFF6E5B3C.toInt(), 0xFFB8995F.toInt(), 0xFF57462C.toInt(), 0xFFD9BB86.toInt(), 0xFFF7E6C2.toInt(), 0xFF8C7347.toInt(), 0xFF6E5B3C.toInt()), null)
+        metal(SweepGradient(cx, cy, intArrayOf(0xFF6E5B3C.toInt(), 0xFFB8995F.toInt(), 0xFF57462C.toInt(), 0xFFD9BB86.toInt(), 0xFFF7E6C2.toInt(), 0xFF8C7347.toInt(), 0xFF6E5B3C.toInt()), null))
         c.drawCircle(cx, cy, rad, paint)
         // The face, spun: the streaks a lathe leaves, fanning from the centre
         val face = rad - context.px(5)
-        paint.shader = SweepGradient(cx, cy, IntArray(17) { if (it % 4 == 0) 0xFF3A352D.toInt() else if (it % 2 == 0) 0xFF211E19.toInt() else 0xFF2B2721.toInt() }.also { it[16] = it[0] }, null)
+        metal(SweepGradient(cx, cy, IntArray(17) { if (it % 4 == 0) 0xFF3A352D.toInt() else if (it % 2 == 0) 0xFF211E19.toInt() else 0xFF2B2721.toInt() }.also { it[16] = it[0] }, null))
         c.drawCircle(cx, cy, face, paint)
         line.shader = null
         line.strokeWidth = context.px(1) * 0.5f
@@ -110,7 +114,7 @@ class GiroDial(c: Context, private val ring: Boolean) : View(c) {
         line.color = 0x55F6E4BF; c.drawCircle(cx, cy, track - rad * 0.085f, line)
         line.color = 0x22F6E4BF; c.drawCircle(cx, cy, track + rad * 0.085f, line)
         val well = face * 0.52f
-        paint.shader = RadialGradient(cx, cy - well * 0.3f, well * 1.3f, 0xFF1D1915.toInt(), 0xFF0C0A08.toInt(), Shader.TileMode.CLAMP)
+        metal(RadialGradient(cx, cy - well * 0.3f, well * 1.3f, 0xFF1D1915.toInt(), 0xFF0C0A08.toInt(), Shader.TileMode.CLAMP))
         c.drawCircle(cx, cy, well, paint)
         line.color = 0x80B8995F.toInt(); c.drawCircle(cx, cy, well, line)
         for (i in 0 until Giro.LAP) {
@@ -119,9 +123,9 @@ class GiroDial(c: Context, private val ring: Boolean) : View(c) {
         }
         figure.textSize = well * 0.98f
         val n = lamps.count { it != null }
-        c.drawText("$n", cx, cy + figure.textSize * 0.28f, figure)
+        c.drawText("$n", cx, cy + figure.textSize * 0.2f, figure)
         small.textSize = well * 0.155f
-        c.drawText("OF ${Giro.LAP}", cx + small.textSize * 0.1f, cy + well * 0.62f, small)
+        c.drawText("OF ${Giro.LAP}", cx + small.textSize * 0.1f, cy + well * 0.55f, small)
     }
 
     private fun lamp(c: Canvas, x: Float, y: Float, r: Float, colour: Int?, newest: Boolean) {
@@ -134,16 +138,16 @@ class GiroDial(c: Context, private val ring: Boolean) : View(c) {
             c.drawCircle(x, y, spread, glow)
         }
         // Its brass seat
-        paint.shader = LinearGradient(x - r, y - r * 1.4f, x + r, y + r * 1.4f, 0xFFF7E6C2.toInt(), 0xFF5F4D30.toInt(), Shader.TileMode.CLAMP)
+        metal(LinearGradient(x - r, y - r * 1.4f, x + r, y + r * 1.4f, 0xFFF7E6C2.toInt(), 0xFF5F4D30.toInt(), Shader.TileMode.CLAMP))
         c.drawCircle(x, y, r * 1.34f, paint)
-        paint.shader = null; paint.color = 0xFF0B0908.toInt()
+        solid(0xFF0B0908.toInt())
         c.drawCircle(x, y, r * 1.14f, paint)
         // The lens
-        paint.shader = if (colour != null) RadialGradient(x, y - r * 0.12f, r * 1.05f, intArrayOf(blend(colour, Color.WHITE, 0.82f), colour, blend(colour, Color.BLACK, 0.45f)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-            else RadialGradient(x, y + r * 0.4f, r * 1.2f, 0xFF39332A.toInt(), 0xFF171410.toInt(), Shader.TileMode.CLAMP)
+        metal(if (colour != null) RadialGradient(x, y - r * 0.12f, r * 1.05f, intArrayOf(blend(colour, Color.WHITE, 0.82f), colour, blend(colour, Color.BLACK, 0.45f)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+            else RadialGradient(x, y + r * 0.4f, r * 1.2f, 0xFF39332A.toInt(), 0xFF171410.toInt(), Shader.TileMode.CLAMP))
         c.drawCircle(x, y, r, paint)
         // The window's reflection in the glass
-        paint.shader = null; paint.color = if (colour != null) 0x99FFFFFF.toInt() else 0x33F6E4BF
+        solid(if (colour != null) 0x99FFFFFF.toInt() else 0x33F6E4BF)
         c.drawOval(x - r * 0.48f, y - r * 0.72f, x + r * 0.2f, y - r * 0.36f, paint)
     }
 }
