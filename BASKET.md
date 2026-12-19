@@ -17,8 +17,8 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 How each idea left, newest first. Read by the Bottega sync (and by the Daily App Ideas task, which doesn't offer a dropped idea again).
 
 - **Faro** (dropped 2026-12-18): a lamp on each partner's phone, lit by a gesture: one flash "thinking of you", two "thank you", steady "home safe"
-- **Cucitura** (into development 2026-12-18; in Fold Taskbar): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
-- **Rifornimento** (into development 2026-12-17; in Riserva): on the charger, Riserva shows the main-screen hours put back and the time there'll be enough for your usual day; today it says nothing while charging
+- **Cucitura** (into development 2026-12-18; in Fold Taskbar; built 2026-12-19): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
+- **Rifornimento** (into development 2026-12-17; in Riserva; built 2026-12-19): on the charger, Riserva shows the main-screen hours put back and the time there'll be enough for your usual day; today it says nothing while charging
 - **Gazzetta** (into development 2026-12-10; in Indagine; built 2026-12-11): each new FCA final notice and OFSI penalty as a casebook of failed controls
 - **Oltremare** (into development 2026-12-10; in Indagine; built 2026-12-11): Indagine follows an overseas owner through the Register of Overseas Entities and the free global LEI register, with five new red flags
 - **Albo** (into development 2026-12-10; in Indagine; built 2026-12-11): the FCA Register in each Indagine company file: authorisation, permissions and officers' FCA roles, with five new flags
