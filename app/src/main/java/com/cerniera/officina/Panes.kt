@@ -42,23 +42,25 @@ class Panes(private val a: Activity, val screen: Screen) {
         return row
     }
 
-    /**
-     * Records where the parts that must be in view at rest ended up, for the shapes test. Written to
-     * files/layout.json once laid out; boxes are in window coordinates, origin is where the view starts.
-     */
-    fun record(root: View, parts: Map<String, View?>) {
-        root.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
-            override fun onGlobalLayout() {
-                if (root.height <= 0) return
-                fun box(v: View): String { val p = IntArray(2); v.getLocationInWindow(p); return "[${p[0]}, ${p[1]}, ${p[0] + v.width}, ${p[1] + v.height}]" }
-                val inset = root.rootWindowInsets?.getInsets(WindowInsets.Type.systemBars())
-                val o = IntArray(2).also { root.getLocationInWindow(it) }
-                val boxes = parts.entries.filter { it.value != null && it.value!!.height > 0 }.joinToString(", ") { "\"${it.key}\": ${box(it.value!!)}" }
-                val turn = a.display?.rotation ?: 0
-                val json = "{\"wide\": $wide, \"rotation\": $turn, \"origin\": [${o[0]}, ${o[1]}], \"view\": [${root.width}, ${root.height}], " +
-                    "\"insets\": [${inset?.left ?: 0}, ${inset?.top ?: 0}, ${inset?.right ?: 0}, ${inset?.bottom ?: 0}], \"parts\": {$boxes}}"
-                runCatching { java.io.File(a.filesDir, "layout.json").writeText(json) }
-            }
-        })
-    }
+    fun record(root: View, parts: Map<String, View?>) = recordLayout(a, wide, root, parts)
+}
+
+/**
+ * Records where the parts that must be in view at rest ended up, for the shapes test. Written to
+ * files/[file] once laid out; boxes are in window coordinates, origin is where the view starts.
+ */
+fun recordLayout(a: Activity, wide: Boolean, root: View, parts: Map<String, View?>, file: String = "layout.json") {
+    root.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+        override fun onGlobalLayout() {
+            if (root.height <= 0) return
+            fun box(v: View): String { val p = IntArray(2); v.getLocationInWindow(p); return "[${p[0]}, ${p[1]}, ${p[0] + v.width}, ${p[1] + v.height}]" }
+            val inset = root.rootWindowInsets?.getInsets(WindowInsets.Type.systemBars())
+            val o = IntArray(2).also { root.getLocationInWindow(it) }
+            val boxes = parts.entries.filter { it.value != null && it.value!!.height > 0 }.joinToString(", ") { "\"${it.key}\": ${box(it.value!!)}" }
+            val turn = a.display?.rotation ?: 0
+            val json = "{\"wide\": $wide, \"rotation\": $turn, \"origin\": [${o[0]}, ${o[1]}], \"view\": [${root.width}, ${root.height}], " +
+                "\"insets\": [${inset?.left ?: 0}, ${inset?.top ?: 0}, ${inset?.right ?: 0}, ${inset?.bottom ?: 0}], \"parts\": {$boxes}}"
+            runCatching { java.io.File(a.filesDir, file).writeText(json) }
+        }
+    })
 }

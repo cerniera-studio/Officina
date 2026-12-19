@@ -47,8 +47,10 @@ adb shell am start -n $PKG/.MainActivity --es tagliando now; sleep 15
 adb shell run-as $PKG cat shared_prefs/tagliando.xml || true
 adb shell am start -n $PKG/.MainActivity --es tagliando preview; sleep 5
 
+bash tools/giro.sh || girofail=1
+
 bash tools/shapes.sh
 
 adb logcat -d > app-log.txt
 if crashed; then echo "::error::Officina crashed"; exit 1; fi
-if [ -n "$waitfail" ]; then exit 1; fi
+if [ -n "$waitfail$girofail" ]; then exit 1; fi

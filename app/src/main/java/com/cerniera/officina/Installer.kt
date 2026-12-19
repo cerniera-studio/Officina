@@ -152,7 +152,9 @@ class Installed : BroadcastReceiver() {
 }
 
 /** One item of a checklist: its heading, its words, and whether the file already has it ticked. */
-data class Check(val section: String, val text: String, val doneInFile: Boolean)
+data class Check(val section: String, val text: String, val doneInFile: Boolean,
+                 /** What a trailing `<!-- giro: … -->` says of how it is seen (19 Dec 2026), or null. */
+                 val tag: String? = null)
 
 /**
  * FOLD_CHECKS.md: "## Heading" lines, then "- [ ] item" or "- [x] item". Ticks made on the phone
@@ -165,9 +167,13 @@ object Checks {
         var section = ""
         return md.lines().mapNotNull { line ->
             if (line.startsWith("## ")) { section = line.removePrefix("## ").trim(); null }
-            else item.find(line)?.let { m -> Check(section, m.groupValues[2].trim(), m.groupValues[1] != " ") }
+            else item.find(line)?.let { m -> Check(section, words(m.groupValues[2]), m.groupValues[1] != " ", tag.find(line)?.groupValues?.get(1)?.trim()) }
         }
     }
+
+    private val tag = Regex("<!--\\s*giro:(.*?)-->")
+    /** A line's words without its tag, so adding a tag never loses a tick already made. */
+    private fun words(s: String) = s.replace(tag, "").trim()
 
     private fun prefs(c: Context) = c.getSharedPreferences("officina_ticks", Context.MODE_PRIVATE)
     private fun key(repo: String, text: String) = "$repo|${text.hashCode()}"
@@ -178,7 +184,7 @@ object Checks {
     /** The file with this phone's ticks written into it. */
     fun withTicks(c: Context, repo: String, md: String): String = md.lines().joinToString("\n") { line ->
         val m = item.find(line)
-        if (m != null && m.groupValues[1] == " " && prefs(c).getBoolean(key(repo, m.groupValues[2].trim()), false)) line.replaceFirst("[ ]", "[x]") else line
+        if (m != null && m.groupValues[1] == " " && prefs(c).getBoolean(key(repo, words(m.groupValues[2])), false)) line.replaceFirst("[ ]", "[x]") else line
     }
 
     /** Ticks made here and not yet in the file. */
