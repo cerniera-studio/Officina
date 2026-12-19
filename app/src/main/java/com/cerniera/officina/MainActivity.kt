@@ -83,6 +83,10 @@ class MainActivity : Activity() {
     private var sheet: Sheet? = null
     private lateinit var content: FrameLayout
     private var overlay: View? = null
+    /** Giro, when it is on the glass (19 Dec 2026); [giroDemo] is the emulator's demonstration of it. */
+    private var giro: GiroView? = null
+    private var giroOn = false
+    private var giroDemo = false
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
@@ -90,9 +94,23 @@ class MainActivity : Activity() {
         Kit.follow(this)
         content = FrameLayout(this)
         setContentView(content)
+        giroOn = saved?.getBoolean("giro") == true
         Tagliando.schedule(this)
         hook(intent)
         render()
+    }
+
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putBoolean("giro", giroOn && !giroDemo) }
+
+    /** Back closes what is open before it leaves Officina (19 Dec 2026): a sheet first, then Giro. */
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        val s = sheet
+        when {
+            s != null -> { sheet = null; s.dismiss() }
+            giroOn -> leaveGiro()
+            else -> @Suppress("DEPRECATION") super.onBackPressed()
+        }
     }
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); hook(i) }
@@ -110,6 +128,13 @@ class MainActivity : Activity() {
                 java.time.LocalDate.now().minusDays(1), "Riserva") to Standing(Progress.WAITING, "Nothing in Riserva names it yet")
             decided = listOf(one); render(); openDecided(one.first, one.second)
         }
+        // A demonstration round for the emulator, where no Cerniera app is installed: kept in a drawer of its own
+        i?.getStringExtra("giro")?.let { how ->
+            giroOn = true; giroDemo = true; giro?.stop(); giro = null
+            if (how == "fresh") GiroStore(this, demo = true).clear()
+            if (how == "nearly") GiroDemo.nearly(GiroStore(this, demo = true))
+            content.post { render() }
+        }
         when (i?.getStringExtra("tagliando")) {
             "preview" -> Tagliando.preview(this)
             "now" -> io.execute { runCatching { Tagliando.pass(applicationContext) }; runOnUiThread { if (!isDestroyed) render() } }
@@ -120,9 +145,10 @@ class MainActivity : Activity() {
         super.onResume()
         if (System.currentTimeMillis() - loadedAt > 120_000) load() else render()
         ticker.removeCallbacks(watchLifts); ticker.postDelayed(watchLifts, LIFT_WATCH_MS)
+        if (giroOn && giro == null) render()
     }
 
-    override fun onPause() { super.onPause(); ticker.removeCallbacks(watchLifts) }
+    override fun onPause() { super.onPause(); ticker.removeCallbacks(watchLifts); giro?.stop(); giro = null }
 
     /** While a bring-up's runs go, its lamp is watched every 90 s with the app open (a few requests each). */
     private val watchLifts: Runnable = object : Runnable {
@@ -135,7 +161,7 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); Kit.follow(this); sheet = null; render() }
+    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); Kit.follow(this); render(turned = true) }
 
     // ---- Reading the studio ------------------------------------------------------------------
 
@@ -237,8 +263,16 @@ class MainActivity : Activity() {
 
     private fun wide() = resources.configuration.let { it.screenWidthDp > it.screenHeightDp || it.smallestScreenWidthDp >= 600 }
 
-    private fun render() {
+    /** [turned]: the phone was folded or turned, so Giro composes itself again; otherwise a round on the glass is left be. */
+    private fun render(turned: Boolean = false) {
         window.statusBarColor = Kit.GROUND; window.navigationBarColor = Kit.GROUND
+        if (giroOn && (giroDemo || benches.isNotEmpty())) {
+            if (giro != null && !turned) return
+            giro?.stop()
+            content.removeAllViews()
+            giro = GiroView(this, GiroDesk()).also { content.addView(it.root, FrameLayout.LayoutParams(-1, -1)); it.start() }
+            return
+        }
         content.removeAllViews()
         val screen = Screen(this, "Officina", "Cerniera studio")
         // The pill says what is really the matter: the hourly limit is not being offline
@@ -388,11 +422,20 @@ class MainActivity : Activity() {
 
     private fun checksLeft(b: Bench): Int? = b.checks?.let { f -> Checks.parse(f.text).count { !Checks.ticked(this, b.repo, it) } }
 
+    /**
+     * Every sheet is raised here, so Back always knows the one on top (19 Dec 2026). A sheet that opens
+     * another closes a moment later, and must not then take the new one's place away.
+     */
+    private fun raise(title: String, action: Pair<String, (Sheet) -> Unit>? = null, build: (Sheet) -> Unit): Sheet {
+        var mine: Sheet? = null
+        return Sheet.show(this, title, onClose = { if (sheet === mine) sheet = null; render() }, action = action, build = build).also { mine = it; sheet = it }
+    }
+
     private fun choose(b: Bench) {
         chosen = b.repo
         b.newest?.let { Prefs.setSeen(this, b.repo, it.id) }
         if (wide()) { render(); return }
-        sheet = Sheet.show(this, b.title, onClose = { sheet = null; render() }) { s -> bench(b, s.body) }
+        raise(b.title) { s -> bench(b, s.body) }
     }
 
     /** One app's bench: its builds, what is still to see on the Fold, and the emulator's pictures. */
@@ -450,7 +493,9 @@ class MainActivity : Activity() {
                     val toggle = Toggle(this, Checks.ticked(this, b.repo, ch)) { on -> Checks.tick(this, b.repo, ch, on) }
                     if (ch.doneInFile) toggle.isEnabled = false
                     val by = Collaudo.tickedBy(this, b.repo, ch)?.takeIf { Checks.ticked(this, b.repo, ch) }
-                    card.row(Row(this, ch.text, when { ch.doneInFile -> "Ticked in the repo"; by != null -> "Ticked by Collaudo, build $by"; else -> null }, toggle).apply { if (ch.doneInFile) alpha = 0.55f })
+                    val fault = GiroStore(this).fault(Stop.id(b.repo, ch.text))
+                    card.row(Row(this, ch.text, when { ch.doneInFile -> "Ticked in the repo"; by != null -> "Ticked by Collaudo, build $by"
+                        fault != null -> "Not right in build ${fault.build}, ${fault.shape.lowercase()}: ${fault.words}"; else -> null }, toggle).apply { if (ch.doneInFile) alpha = 0.55f })
                 }
                 into.addView(card)
             }
@@ -577,7 +622,7 @@ class MainActivity : Activity() {
     }
 
     private fun askInstalls() {
-        Sheet.show(this, "Allow installs", action = "Open" to { s ->
+        raise("Allow installs", "Open" to { s ->
             s.dismiss(); startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
         }) { s ->
             s.body.addView(text("Android asks once before Officina may install apps. Switch on Allow from this source, then come back and tap Install again.", 14f, Kit.MUTED))
@@ -594,6 +639,7 @@ class MainActivity : Activity() {
     /** One row per stage, the apps in it named beneath; a tap lists them with the reason for each. */
     private fun workshop(): LinearLayout {
         val card = Card(this)
+        card.row(giroRow())
         val byStage = shown().groupBy { placed(it).stage }
         Stage.values().forEach { st ->
             val names = when (st) {
@@ -622,6 +668,113 @@ class MainActivity : Activity() {
             card.row(row)
         }
         return card
+    }
+
+    // ---- Giro: every open check, walked as one round (19 Dec 2026) ----------------------------------
+
+    /** "Giro · 129 to see": the one row the round begins from. */
+    private fun giroRow(): Row {
+        if (benches.isEmpty()) return Row(this, "Giro", if (loading) "Reading the studio…" else "Nothing read yet")
+        val desk = GiroDesk(); val store = desk.store
+        val stops = desk.stops(); val total = stops.size + desk.absent() + desk.reported()
+        val round = store.round()
+        val faults = store.faults().count { !it.shared }
+        if (total == 0 && faults == 0) return Row(this, "Giro", "Every check on the Fold has been seen")
+        val now = desk.moments()
+        val flag = "$faults not right, not yet in a report"
+        val sub = listOfNotNull(
+            if (round != null && round.given.isNotEmpty() && !round.over) "Round under way: ${round.given.size} of ${Giro.LAP}" else "The Fold checks, ten to a round, in the order you hold the phone",
+            stops.filter { it.sight.moment in now }.groupBy { it.sight.moment!! }.entries.joinToString(", ") { "${it.value.size} ${it.key.words}" }.ifBlank { null }?.let { "Can be seen now: $it" },
+            if (faults > 0) flag else null).joinToString("\n")
+        return Row(this, "Giro", sub, endValue("$total to see  ›", Kit.CHAMPAGNE)) { enterGiro() }.apply {
+            if (faults > 0) subView.text = android.text.SpannableString(sub).also { it.setSpan(android.text.style.ForegroundColorSpan(Kit.WARN), sub.length - flag.length, sub.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        }
+    }
+
+    private fun enterGiro() {
+        val store = GiroStore(this)
+        // A finished round, or one left for a day, gives way to a new one
+        store.round()?.let { if (it.over || System.currentTimeMillis() - it.started > 24 * 3600_000L) store.keep(null) }
+        giroDemo = false; giroOn = true; render()
+    }
+
+    private fun leaveGiro() { giroOn = false; giroDemo = false; giro?.stop(); giro = null; render() }
+
+    /** What Giro asks of Officina, answered from the rack and the ordinary ticks. */
+    private inner class GiroDesk : GiroHost {
+        override val store = GiroStore(this@MainActivity, giroDemo)
+        private val c get() = this@MainActivity
+
+        private fun lines(wanted: (Bench) -> Boolean): List<Stop> = shown().filter(wanted).flatMapIndexed { n, b ->
+            val items = b.checks?.let { Checks.parse(it.text) }.orEmpty()
+            // Collaudo first: it clears the shapes it has walked clean, and Giro asks only for what is left
+            Collaudo.apply(c, b.repo, installed(b), items, Collaudo.last(c, b.appId))
+            items.filter { !Checks.ticked(c, b.repo, it) }.mapIndexed { i, ch -> Stop(b.repo, b.title, ch, Giro.sight(ch), n * 1000 + i, store.seenIn(Stop.id(b.repo, ch.text))) }
+        }
+
+        /** A line already reported stays out of the rounds until a newer build is on the phone to look at. */
+        override fun stops(): List<Stop> = if (giroDemo) GiroDemo.stops(store) else lines { installed(it) != null }.filter { !reported(it) }
+        override fun reported(): Int = if (giroDemo) GiroDemo.all(store).size - GiroDemo.stops(store).size else lines { installed(it) != null }.count { reported(it) }
+        override fun absent(): Int = if (giroDemo) 0 else lines { installed(it) == null }.size
+        private fun reported(s: Stop) = store.fault(s.id)?.let { it.build >= builds(s.repo).first } == true
+
+        override fun builds(repo: String): Pair<Long, Long?> {
+            if (giroDemo) return 41L to null
+            val b = benches.firstOrNull { it.repo == repo } ?: return 0L to null
+            val have = installed(b) ?: 0L
+            return have to b.onMain?.number?.takeIf { it > have }
+        }
+
+        override fun moments(): Set<Moment> {
+            val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = b?.let { it.getIntExtra("level", 0) * 100 / it.getIntExtra("scale", 100).coerceAtLeast(1) } ?: 0
+            return Moment.at(java.time.LocalTime.now().hour, (b?.getIntExtra("plugged", 0) ?: 0) != 0, level)
+        }
+
+        override fun tick(stop: Stop, on: Boolean) {
+            if (giroDemo) store.demoTick(stop.id, on) else Checks.tick(c, stop.repo, stop.check, on)
+        }
+
+        override fun open(stop: Stop) {
+            if (giroDemo) return
+            val b = benches.firstOrNull { it.repo == stop.repo } ?: return
+            // Officina's own checks are in Officina: the round waits behind its row in the Workshop
+            if (b.appId == packageName) { leaveGiro(); return }
+            val i = b.appId?.let { packageManager.getLaunchIntentForPackage(it) }
+            if (i == null) toastLine("${b.title} has no page to open") else runCatching { startActivity(i) }.onFailure { toastLine("${b.title} couldn't be opened") }
+        }
+
+        override fun unsaved(): Int? = if (giroDemo) null else saveable().ifEmpty { null }?.sumOf { it.second }
+
+        override fun saveTicks() = saveAll(saveable().map { it.first })
+
+        private fun saveable() = shown().mapNotNull { b ->
+            val f = b.checks ?: return@mapNotNull null
+            if (Token.get(c, GitHub.owner(b.repo)) == null) null else Checks.pending(c, b.repo, Checks.parse(f.text)).takeIf { it > 0 }?.let { b to it }
+        }
+
+        override fun copy(report: String) = (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+            .setPrimaryClip(android.content.ClipData.newPlainText("Giro", report))
+
+        override fun share(report: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), "Share the report"))
+        override fun sheet(s: Sheet?) { c.sheet = s }
+        override fun leave() = leaveGiro()
+    }
+
+    /** Saves the ticks of several apps, one after another, each into its own FOLD_CHECKS.md. */
+    private fun saveAll(list: List<Bench>) {
+        toastLine("Saving to GitHub")
+        io.execute {
+            val failed = list.mapNotNull { b ->
+                val f = b.checks!!
+                val n = Checks.pending(this, b.repo, Checks.parse(f.text))
+                runCatching { GitHub.putChecks(this, b.repo, Checks.withTicks(this, b.repo, f.text), f.sha, "Fold checks: $n seen on a round (Giro, in Officina)") }.exceptionOrNull()?.let { "${b.title}: ${it.message}" }
+            }
+            runOnUiThread {
+                toastLine(if (failed.isEmpty()) "Saved" else "Not saved. " + failed.joinToString("; "))
+                if (!isDestroyed) { loadedAt = 0; load() }
+            }
+        }
     }
 
     /** Ideas sent into development that nothing has been done about yet. */
@@ -657,7 +810,7 @@ class MainActivity : Activity() {
             next.text = "Copied. Now paste it into a new chat in the Cerniera-studio project."
             next.setTextColor(Kit.GOOD)
         }
-        sheet = Sheet.show(this, d.name, onClose = { sheet = null; render() }, action = copy) { s ->
+        raise(d.name, copy) { s ->
             s.body.addView(lampRow(progressLamp(at.progress), text(when (at.progress) {
                 Progress.WAITING -> "Waiting to start"; Progress.BUILDING -> "Being built"; Progress.BUILT -> "Built"
             }, 14f, Kit.INK, 500).apply { setPadding(px(10), 0, 0, 0) }), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(10) })
@@ -690,7 +843,7 @@ class MainActivity : Activity() {
     }
 
     private fun stage(st: Stage, list: List<Bench>) {
-        sheet = Sheet.show(this, st.title, onClose = { sheet = null; render() }) { s ->
+        raise(st.title) { s ->
             s.body.addView(text(st.line, 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(12)) })
             val card = Card(this)
             if (st == Stage.BASKET) {
@@ -705,7 +858,7 @@ class MainActivity : Activity() {
                 }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(6) })
                 s.body.addView(ideas)
                 fill(basketSort())
-                return@show
+                return@raise
             } else {
                 list.forEach { b ->
                     val why = placed(b).why
@@ -842,7 +995,7 @@ class MainActivity : Activity() {
         val today = java.time.LocalDate.now()
         val canWrite = Token.get(this) != null
         var dropArmed = false
-        sheet = Sheet.show(this, i.name, onClose = { sheet = null; render() }) { s ->
+        raise(i.name) { s ->
             val age = Stages.age(i, today)
             s.body.addView(lampRow(ageLamp(age), text(age.words, 14f, Kit.INK, 500).apply { setPadding(px(10), 0, 0, 0) }),
                 LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(10) })
@@ -853,7 +1006,7 @@ class MainActivity : Activity() {
             if (!canWrite) {
                 s.body.addView(text("Add the GitHub token in Settings, with Contents: Read and write, to answer from here. Until then, edit BASKET.md in Officina's repo.",
                     13.5f, Kit.WARN).apply { setPadding(px(4), 0, px(4), 0) })
-                return@show
+                return@raise
             }
             s.body.addView(primary("Keep for now") {
                 basketChange(s, "Basket: ${i.name} kept for now (Officina)", "${i.name} kept; its lamp is green again") { Stages.kept(it, i.name, today) }
@@ -970,7 +1123,7 @@ class MainActivity : Activity() {
      * Release (once Collaudo has had the change) and Pause. A tap on an app opens its bench.
      */
     private fun telaioSheet() {
-        sheet = Sheet.show(this, "Telaio", onClose = { sheet = null; render() }) { s ->
+        raise("Telaio") { s ->
             s.body.addView(text("Every app follows Kit main (${kitMain?.take(7) ?: "unknown"}) by itself. Collaudo has each Kit change first; " +
                 "the rest follow a day after it reaches Collaudo's main, or when you tap Release. Each app's pin moves on a branch of its own " +
                 "and reaches main only once its build and tests pass there. Changes no app builds (text, workflows) move nothing.",
@@ -1142,7 +1295,7 @@ class MainActivity : Activity() {
 
     private fun editToken(owner: String = GitHub.ORG) {
         val f = field("github_pat_…", "").apply { transformationMethod = android.text.method.PasswordTransformationMethod.getInstance() }
-        Sheet.show(this, if (owner == GitHub.ORG) "GitHub token" else "Token for $owner", action = "Save" to { s ->
+        raise(if (owner == GitHub.ORG) "GitHub token" else "Token for $owner", "Save" to { s ->
             Token.set(this, f.text.toString().ifBlank { null }, owner); s.dismiss(); loadedAt = 0; load()
         }) { s ->
             s.body.addView(text(if (owner == GitHub.ORG) "A fine-grained token for cerniera-studio with read access to Actions, Contents and Pull requests, and write access to Contents if ticks, and changes to the holding basket, are to be saved back. It is encrypted with a key held in Android's keystore. Leave empty and save to remove it."
@@ -1184,6 +1337,7 @@ class MainActivity : Activity() {
             "Into development" to "Saying yes doesn't start the work by itself. The idea moves to Waiting to start and gives you the message that does: copy it and paste it into a new chat in the Cerniera-studio project. Officina then watches the app it belongs to for a pull request, a branch or a change on main with the idea's name, and moves it to Building, then off the list once it is on main.",
             "Tagliando" to "While the Fold is charging, resting and on Wi-Fi, Officina installs each app's newest green build from main: only builds from main whose run passed, only for apps already on the phone, and never an older build than the phone has. Branch builds are never installed overnight. Sveglia is left alone when an alarm is due within two hours, and Officina updates itself last. In the morning one line above the rack says what was updated; Settings has the full account and the switch.",
             "Telaio" to "The Kit each app is built on: the Kit commit its main pins, and how far that is behind Kit main. Every app follows Kit main by itself (12 Dec 2026): the Kit's Telaio workflow brings each Kit change to Collaudo first, then to every other app a day after it reaches Collaudo's main, or straight away when you tap Release in the Telaio sheet. Each bring-up moves only the app's Kit pin, on a branch named telaio-kit-…; the app's own build and tests run there, and once every run is green it is merged into main and the branch removed. A red run, or a merge conflict, leaves it on the branch, main untouched, said in amber; a red Collaudo holds every other app back. Kit changes no app builds (text, workflows, the lab) move nothing and count as current. Pause holds everything until you resume. An app pinned to a Kit commit not yet on Kit main is never moved. Release and Pause need the token with Actions: Read and write; the workflow itself needs the TELAIO_TOKEN secret in the Kit repo.",
+            "Giro" to "Every check still to see on the Fold, from every app on the phone, walked as one round. It asks for what can be seen the way you are holding the phone, newest builds first, then says which way to turn it. Open the app, look, come back, and say Seen, Not right (with a few words) or Later. Ten is a round, and it ends as one report to paste into Claude. Checks that need the charger, a night, a heavy day or the dark wait, and come forward when you open Officina in that moment; a heavy day is taken to be 40% battery or less between noon and nine in the evening. A line that names several shapes is ticked once it has been seen in each. Not right stays on the phone, and that check returns when a newer build is installed.",
             "Reading again" to "Officina reads the studio when you open it, and again after two minutes away. Tap the pill at the top to read it now.",
             "The rack" to "The apps stand in one rack. The newest build comes forward to the top and the rest settle back beneath it; a build you haven't looked at carries a champagne dot.",
             "Main or branch" to "Every build says where it came from. \"main\" is the real app. A build still on a branch says so in amber, with main's newest build beneath it, so a change that only looks finished on the phone can't pass for one that is.",

@@ -220,8 +220,11 @@ object GitHub {
         return id
     }
 
-    /** Saves a new FOLD_CHECKS.md to the default branch. Needs a token with Contents write. */
-    fun putChecks(c: Context, repo: String, text: String, sha: String, message: String) = putFile(c, repo, "FOLD_CHECKS.md", text, sha, message)
+    /**
+     * Saves a new FOLD_CHECKS.md to the default branch. Needs a token with Contents write. Ticks change no
+     * app, so the commit asks GitHub to build nothing (19 Dec 2026): a round can touch eight repos at once.
+     */
+    fun putChecks(c: Context, repo: String, text: String, sha: String, message: String) = putFile(c, repo, "FOLD_CHECKS.md", text, sha, "$message [skip ci]")
 
     /** Saves a file to the repo's default branch, over the version [sha]. Needs a token with Contents write. */
     fun putFile(c: Context, repo: String, file: String, text: String, sha: String, message: String) {
