@@ -4,17 +4,17 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 
 ## The rack
 
-- [ ] Every Cerniera app appears, newest build first, with its run lamp
-- [ ] "On the phone" shows the build actually installed for each app
+- [x] Every Cerniera app appears, newest build first, with its run lamp
+- [x] "On the phone" shows the build actually installed for each app
 
 ## The Workshop
 
-- [ ] The four stages each name the right apps (Cielo under Building while its newest build is on a branch)
-- [ ] Tapping a stage lists each app with its reason; tapping an app opens its bench
-- [ ] Holding basket lists the ideas in BASKET.md
-- [ ] After "Into development", the idea's sheet opens on Waiting to start, and Copy the message pastes into Claude
-- [ ] Waiting to start names the idea until work on it begins; it then shows under Building
-- [ ] Tapping the pill reads the studio again; Settings holds only the token, with "read … ago" by the version
+- [x] The four stages each name the right apps (Cielo under Building while its newest build is on a branch)
+- [x] Tapping a stage lists each app with its reason; tapping an app opens its bench
+- [x] Holding basket lists the ideas in BASKET.md
+- [x] After "Into development", the idea's sheet opens on Waiting to start, and Copy the message pastes into Claude
+- [x] Waiting to start names the idea until work on it begins; it then shows under Building
+- [x] Tapping the pill reads the studio again; Settings holds only the token, with "read … ago" by the version
 
 ## Giro
 
@@ -30,24 +30,24 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 
 ## The site
 
-- [ ] Each app on the site says Cornerstone or Complementary in its rack row, and the names match the site's ("Fold Widgets", "Fold Taskbar")
-- [ ] A bench's "On the site" says the role, the build the site offers, and Open goes to that app's page
-- [ ] An app not on the site (Collaudo, Dorso) says "Not on the site"
+- [x] Each app on the site says Cornerstone or Complementary in its rack row, and the names match the site's ("Fold Widgets", "Fold Taskbar")
+- [x] A bench's "On the site" says the role, the build the site offers, and Open goes to that app's page
+- [x] An app not on the site (Collaudo, Dorso) says "Not on the site"
 
 ## Installing
 
-- [ ] Allow installs: the Android page opens, and Install works after switching it on
-- [ ] An update to an app Officina installed goes through without a prompt
-- [ ] Officina updates itself
+- [x] Allow installs: the Android page opens, and Install works after switching it on
+- [x] An update to an app Officina installed goes through without a prompt
+- [x] Officina updates itself
 
 ## Tagliando
 
-- [ ] The first time Officina opens after this build, Android books Tagliando (Settings shows "No pass yet")
-- [ ] After a night on the charger and Wi-Fi, apps with a newer green build on main are updated without a prompt
-- [ ] The morning line stands above the rack, names what was updated, and is gone the next day
+- [x] The first time Officina opens after this build, Android books Tagliando (Settings shows "No pass yet")
+- [x] After a night on the charger and Wi-Fi, apps with a newer green build on main are updated without a prompt
+- [x] The morning line stands above the rack, names what was updated, and is gone the next day
 - [ ] A branch build on the rack is never installed overnight
-- [ ] With an alarm set inside two hours, Sveglia is left alone and Settings says why <!-- giro: night -->
-- [ ] Officina updates itself last, and the line still names it <!-- giro: night -->
+- [x] With an alarm set inside two hours, Sveglia is left alone and Settings says why <!-- giro: night -->
+- [x] Officina updates itself last, and the line still names it <!-- giro: night -->
 - [ ] Settings: the switch turns it off, and the last pass is told in full there
 
 ## Checks
