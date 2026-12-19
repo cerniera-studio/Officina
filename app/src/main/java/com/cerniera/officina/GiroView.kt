@@ -199,6 +199,15 @@ class GiroView(private val a: Activity, private val host: GiroHost) : Hinge.List
     /** The end of the entrance: nothing is read again, only the rest comes in round the name. */
     private val still2 = Runnable { moving = false; recede.forEach { it.animate().alpha(1f).setDuration(Kit.GLIDE).setInterpolator(Kit.ease).start() } }
 
+    /**
+     * What the composition depends on: the shape, which way the crease runs, the page sizes, the light. A
+     * taskbar sliding in only takes a little height, and the check gives way to it where it stands; started
+     * again for each such change, the entrance never finished (the emulator's launcher, 19 Dec 2026).
+     */
+    private fun cut() = listOf(Hinge.unfolded(a), a.display?.rotation, short(), pages(), Kit.dark, a.resources.displayMetrics.densityDpi)
+    private val mine = cut()
+    fun stands() = mine == cut()
+
     private fun short() = Fit.shortAndWide(a)
     private fun pages() = Fit.twoPanes(a) && !short()
     /** Which way the crease runs: down the screen when it is upright, across it when it is turned. */
@@ -268,9 +277,9 @@ class GiroView(private val a: Activity, private val host: GiroHost) : Hinge.List
             addView(ShapeGlyph(a, at, Kit.CHAMPAGNE), LinearLayout.LayoutParams(a.px(30), a.px(30)).apply { marginEnd = a.px(10) })
             addView(a.text(listOfNotNull(stop.sight.moment?.now, if (stop.sight.shapes.isEmpty()) "Any way you hold it" else at.words).joinToString(" · "), 14f, Kit.CHAMPAGNE, 500))
         }.steps())
-        body.addView(a.text(stop.app, if (short()) 34f else 42f, Kit.INK, displayFace = true).also { parts["giro-name"] = it }, fill(top = 12))
+        body.addView(a.text(stop.app, if (short()) 34f else 46f, Kit.INK, displayFace = true).also { parts["giro-name"] = it }, fill(top = 12))
         if (stop.check.section.isNotBlank()) body.addView(a.text(stop.check.section, 14f, Kit.MUTED).steps(), fill(top = 6))
-        body.addView(a.text(stop.check.text, if (short()) 18f else 21f, Kit.INK, 400).steps().also { parts["giro-line"] = it }, fill(top = 14))
+        body.addView(a.text(stop.check.text, if (short()) 18f else 22f, Kit.INK, 400).steps().also { parts["giro-line"] = it }, fill(top = 14))
         val (have, newer) = host.builds(stop.repo)
         val others = if (stop.sight.each) stop.left - at else emptySet()
         val fault = store.fault(stop.id)

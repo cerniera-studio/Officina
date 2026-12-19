@@ -30,6 +30,8 @@ PY
 }
 
 adb shell settings put system accelerometer_rotation 0
+# The emulator says it is charging; off the charger, the first check is the newest build's
+adb shell dumpsys battery unplug; adb shell dumpsys battery set level 80
 for s in "cover-portrait 823x1920 320 0" "cover-landscape 823x1920 320 1" "main-portrait 1503x1568 280 0" "main-landscape 1503x1568 280 1"; do
   set -- $s; hold "$2" "$3" "$4"
   start fresh; adb exec-out screencap -p > "shot-giro-$1.png"; inview "$1" giro-name,giro-seen,giro-wrong,giro-later,giro-open
@@ -39,6 +41,13 @@ for s in "cover-portrait 823x1920 320 0" "cover-landscape 823x1920 320 1" "main-
   inview "$1, done" giro-copy
 done
 
+# At night
+adb shell cmd uimode night yes
+for s in "cover-portrait 823x1920 320 0" "main-portrait 1503x1568 280 0" "main-landscape 1503x1568 280 1"; do
+  set -- $s; hold "$2" "$3" "$4"; start nearly; adb exec-out screencap -p > "shot-giro-night-$1.png"
+done
+adb shell cmd uimode night no
+
 # The round turns with the phone: upright it asks for a cover-upright line, turned it must not
 hold 823x1920 320 0; start fresh
 has "Cover upright: the tape" "the first check on the upright cover isn't the one for it"
@@ -46,6 +55,12 @@ adb shell settings put system user_rotation 1; sleep 4
 ui | grep -qF "Cover upright: the tape" && bad "turned, it still asks for a cover-upright check"
 has "Cover turned: tape and sum" "turned, it doesn't ask for the cover-turned check"
 adb shell settings put system user_rotation 0; sleep 4
+
+# Plugged in, what can only be seen on the charger comes first
+adb shell dumpsys battery set ac 1; sleep 1; start fresh
+has "Plug in with Riserva open" "on the charger, the charging check didn't come first"
+adb exec-out screencap -p > shot-giro-charging.png
+adb shell dumpsys battery unplug; sleep 1; start fresh
 
 # Seen moves on; Undo brings it back
 tap_text "Seen"; sleep 2
@@ -64,11 +79,12 @@ adb shell run-as $PKG cat shared_prefs/officina_giro_demo.xml | grep -q "lipped"
 
 # Back leaves the round for the rack, and only then Officina
 adb shell input keyevent KEYCODE_BACK; sleep 3
-has "Workshop" "Back didn't return from the round to Officina"
+has "Holding basket" "Back didn't return from the round to Officina"
 adb exec-out screencap -p > shot-giro-row.png
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell dumpsys window | grep mCurrentFocus | grep -q $PKG && bad "Back on the rack didn't leave Officina"
 
+adb shell dumpsys battery reset
 adb shell settings put system user_rotation 0; adb shell wm size reset; adb shell wm density reset; sleep 3
 grep -q "::error::Giro" shapes.txt 2>/dev/null && fail=1
 exit $fail

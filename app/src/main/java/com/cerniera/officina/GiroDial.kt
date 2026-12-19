@@ -58,7 +58,7 @@ class GiroDial(c: Context, private val ring: Boolean) : View(c) {
             val height = if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) width else MeasureSpec.getSize(h).coerceAtMost(most)
             val side = min(width, height)
             setMeasuredDimension(side, side)
-        } else setMeasuredDimension(MeasureSpec.getSize(w).coerceAtMost(context.px(300)), context.px(34))
+        } else setMeasuredDimension(MeasureSpec.getSize(w).coerceAtMost(context.px(380)), context.px(34))
     }
 
     private fun colour(i: Int): Int? = when {

@@ -267,7 +267,7 @@ class MainActivity : Activity() {
     private fun render(turned: Boolean = false) {
         window.statusBarColor = Kit.GROUND; window.navigationBarColor = Kit.GROUND
         if (giroOn && (giroDemo || benches.isNotEmpty())) {
-            if (giro != null && !turned) return
+            giro?.let { if (!turned || it.stands()) return }
             giro?.stop()
             content.removeAllViews()
             giro = GiroView(this, GiroDesk()).also { content.addView(it.root, FrameLayout.LayoutParams(-1, -1)); it.start() }
@@ -679,7 +679,8 @@ class MainActivity : Activity() {
         val stops = desk.stops(); val total = stops.size + desk.absent() + desk.reported()
         val round = store.round()
         val faults = store.faults().count { !it.shared }
-        if (total == 0 && faults == 0) return Row(this, "Giro", "Every check on the Fold has been seen")
+        // Lists that couldn't be read are not lists with nothing left in them
+        if (total == 0 && faults == 0) return Row(this, "Giro", if (shown().any { it.checks != null }) "Every check on the Fold has been seen" else "The lists of checks couldn't be read yet")
         val now = desk.moments()
         val flag = "$faults not right, not yet in a report"
         val sub = listOfNotNull(
