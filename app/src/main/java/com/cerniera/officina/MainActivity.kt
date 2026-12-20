@@ -497,7 +497,7 @@ class MainActivity : Activity() {
                     if (ch.doneInFile) toggle.isEnabled = false
                     val by = Collaudo.tickedBy(this, b.repo, ch)?.takeIf { Checks.ticked(this, b.repo, ch) }
                     val fault = GiroStore(this).fault(Stop.id(b.repo, ch.text))
-                    card.row(Row(this, ch.text, when { ch.doneInFile -> "Ticked in the repo"; by != null -> "Ticked by Collaudo, build $by"
+                    card.row(Row(this, ch.text, when { ch.doneInFile -> "Ticked in the repo"; by != null -> "Ticked by Collaudo, build ${by.first}" + if (by.second > 0) ": clean, ${by.second} set aside" else ""
                         fault != null -> "Not right in build ${fault.build}, ${fault.shape.lowercase()}: ${fault.words}"; else -> null }, toggle).apply { if (ch.doneInFile) alpha = 0.55f })
                 }
                 into.addView(card)
@@ -1349,7 +1349,7 @@ class MainActivity : Activity() {
             "Inside each bench" to "Release notes, the checklist and the emulator's pictures stay inside each app's bench until you open it. Install appears only where there is something newer than the phone has.",
             "Still to see on the Fold" to "Each repo can keep a FOLD_CHECKS.md: \"## Heading\" lines and \"- [ ] item\" lines. Tick items as you see them on the phone; share the report, or, with a token, save the ticks back to the file.",
             "The site" to "cerniera-studio.github.io is the studio's shop window. Its list of apps, with each one's role (cornerstone or complementary), is read here too: the rack names each app's role, and each bench says whether the site has it and which build the site is offering. The site reads the newest build on main every hour. To put an app on the site, or take one off, edit content/apps.js in the site's repo.",
-            "Collaudo" to "When Collaudo walks an app on the Fold, its bench says how each shape fared, and the lines under a Shapes heading that name only shapes the walk found clean are ticked for you (untick any by hand). Only the build that was walked is ticked.",
+            "Collaudo" to "When Collaudo walks an app on the Fold, its bench says how each shape fared, and the lines under a Shapes heading that name only shapes the walk found clean are ticked for you (untick any by hand). Only the build that was walked is ticked. A shape clean but for findings you set aside in Collaudo is never called plainly clean: its line is ticked as \"clean, 1 set aside\", and the tick comes off if you bring the finding back. The bench also says what the walk found changed since the last build: new, gone, still there.",
         )
     }
 }
