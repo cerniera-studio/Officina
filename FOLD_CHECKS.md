@@ -59,6 +59,8 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 ## Collaudo
 
 - [ ] After Collaudo walks an app, its bench shows "Walked on the Fold" and the clean Shapes lines are ticked
+- [ ] An app walked on two builds: its bench says what changed ("4 gone, 1 new, since build 60")
+- [ ] Setting the last finding of a shape aside in Collaudo ticks its Shapes line here as "clean, 1 set aside"; bringing it back takes the tick off
 
 ## Shapes
 
