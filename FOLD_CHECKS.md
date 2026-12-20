@@ -18,13 +18,13 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 
 ## Giro
 
-- [ ] The Workshop's first row says how many are to see, and opens the round
+- [x] The Workshop's first row says how many are to see, and opens the round
 - [ ] Open goes to the app; coming back, the same check is waiting with Seen, Not right and Later
-- [ ] Turning the phone changes the check to one that can be seen that way, and the count doesn't move
+- [x] Turning the phone changes the check to one that can be seen that way, and the count doesn't move
 - [ ] While the hinge moves only the app's name is left; the check settles in once it is still <!-- giro: main -->
 - [ ] Half-folded on its side: the check above the crease, the lap and the answers below <!-- giro: half-folded -->
 - [ ] Not right: the keyboard leaves the words and Keep in view, and the note is in the report
-- [ ] Copy the report pastes into Claude as one message, faults first
+- [x] Copy the report pastes into Claude as one message, faults first
 - [ ] Opened on the charger, the charging checks come first <!-- giro: charging -->
 - [ ] Back closes a sheet, then the round, and only then Officina
 
@@ -45,7 +45,7 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [x] The first time Officina opens after this build, Android books Tagliando (Settings shows "No pass yet")
 - [x] After a night on the charger and Wi-Fi, apps with a newer green build on main are updated without a prompt
 - [x] The morning line stands above the rack, names what was updated, and is gone the next day
-- [ ] A branch build on the rack is never installed overnight
+- [x] A branch build on the rack is never installed overnight
 - [x] With an alarm set inside two hours, Sveglia is left alone and Settings says why <!-- giro: night -->
 - [x] Officina updates itself last, and the line still names it <!-- giro: night -->
 - [ ] Settings: the switch turns it off, and the last pass is told in full there
@@ -53,7 +53,7 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 ## Checks
 
 - [ ] Ticks survive closing the app
-- [ ] Share the report gives readable plain words
+- [x] Share the report gives readable plain words
 - [ ] With a token, Save ticks to GitHub writes the ticks into the repo's FOLD_CHECKS.md
 
 ## Collaudo
