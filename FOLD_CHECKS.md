@@ -25,7 +25,7 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [ ] Half-folded on its side: the check above the crease, the lap and the answers below <!-- giro: half-folded -->
 - [ ] Not right: the keyboard leaves the words and Keep in view, and the note is in the report
 - [x] Copy the report pastes into Claude as one message, faults first
-- [ ] Opened on the charger, the charging checks come first <!-- giro: charging -->
+- [x] Opened on the charger, the charging checks come first <!-- giro: charging -->
 - [ ] Back closes a sheet, then the round, and only then Officina
 
 ## The site
