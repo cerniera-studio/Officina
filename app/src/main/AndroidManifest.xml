@@ -9,7 +9,6 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Tagliando waits for Wi-Fi: from Android 14, a job with a network condition needs this, or
          booking it throws (Officina closed on opening on the Fold, 5 Dec 2026) -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Tagliando's booking with Android survives a restart -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
