@@ -58,6 +58,7 @@ jobs:
 
       # Builds on main are releases; other branches publish a pre-release, to try before merging
       - name: Publish release
+        if: false   # PROOF ONLY: no release, so this broken build never reaches the rack
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
@@ -103,7 +104,7 @@ jobs:
             app-log.txt
 
       - name: Attach screenshots to the release
-        if: always()
+        if: false
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
