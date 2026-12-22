@@ -27,6 +27,11 @@
 
 Read through the REST API, with every answer kept and asked for again conditionally, so unchanged answers don't count against the hourly limit (60 an hour without a token, 5,000 with one). A token is optional: a fine-grained token for cerniera-studio with read access to Actions, Contents and Pull requests (and write to Contents to save ticks). It lives in Settings at the foot of the page; tap the pill at the top to read the studio again. It is encrypted with a key held in Android's keystore. Indagine is private and stays out.
 
+## Tests on every build
+
+- **Emulator walk (Android 13):** the rack, the bench, the Workshop and the four shapes, with screenshots attached to the build's release.
+- **Android 16 check:** the build is installed on an Android 16 emulator, the Fold's Android, and opened in the four shapes (cover and main, portrait and turned). Any crash fails the run, so a build that can't open on the phone is never green and Tagliando never installs it overnight. Added on 22 Dec 2026, after build 36 closed on opening on the Fold while passing on Android 13. The same check (`.github/android16.sh`, job `android-16`) runs in every app's Build APK.
+
 ## Get the APK
 
 Every build on main is published as a release with `Officina.apk`; branch builds are pre-releases. After the first install, Officina can update itself.
