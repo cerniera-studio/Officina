@@ -46,6 +46,7 @@ fun Context.avariaBlock(
     })
     fault?.line?.let { line ->
         addView(text(line, 15f, Kit.INK, 450).apply {
+            tag = "avaria-line"
             minHeight = px(48); gravity = Gravity.CENTER_VERTICAL
             maxLines = 2; ellipsize = TextUtils.TruncateAt.END
             // Two lines at rest; a tap lets the whole of it out
@@ -62,8 +63,8 @@ fun Context.avariaBlock(
     }
     addView(LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
-        addView(primary("Copy for Claude", onTap = copy), LinearLayout.LayoutParams(0, -2, 1.5f).apply { marginEnd = px(10) })
-        addView(primary("Open run", filled = false, onTap = open), LinearLayout.LayoutParams(0, -2, 1f))
+        addView(primary("Copy for Claude", onTap = copy).apply { tag = "avaria-copy" }, LinearLayout.LayoutParams(0, -2, 1.5f).apply { marginEnd = px(10) })
+        addView(primary("Open run", filled = false, onTap = open).apply { tag = "avaria-open" }, LinearLayout.LayoutParams(0, -2, 1f))
     }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(18) })
 }
 

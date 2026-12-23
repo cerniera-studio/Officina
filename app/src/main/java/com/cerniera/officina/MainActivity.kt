@@ -393,7 +393,8 @@ class MainActivity : Activity() {
         if (pick != null) bench(pick, bench) else bench.addView(text(if (loading) "Reading the studio…" else "Nothing to show yet.", 15f, Kit.MUTED))
         row.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(bench) }, LinearLayout.LayoutParams(0, -1, 1f))
         content.addView(row)
-        panes.record(row, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0), "bench" to bench))
+        panes.record(row, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0), "bench" to bench) +
+            listOf("avaria-line", "avaria-copy", "avaria-open").associateWith { bench.findViewWithTag<View>(it) })
     }
 
     /** The rack: one row per app, newest build first, each with the lamp of main's build. */
