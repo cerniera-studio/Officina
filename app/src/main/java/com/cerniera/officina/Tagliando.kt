@@ -16,7 +16,8 @@ import org.json.JSONObject
  * morning one line on the rack says what was updated.
  *
  * - Only builds from main (releases, never pre-releases), and only those whose Build APK run on main
- *   passed (the build and the emulator test). A red build waits for the next green one.
+ *   passed (the build and the emulator test). A red build waits for the next green one, and the morning
+ *   line names the app it was held back from (Avaria, 23 Dec 2026).
  * - Never an older build: only a build number higher than the phone's versionCode.
  * - Never an app that isn't on the phone: Tagliando updates, it doesn't add.
  * - Sveglia is skipped when an alarm is due within [ALARM_GUARD]: an update stops the app, and a
@@ -74,24 +75,28 @@ object Tagliando {
 
     /**
      * The morning line on the rack, or null. Shown for [LINE_KEEP] after a pass that updated something
-     * or left an app needing a tap.
+     * or left an app needing a tap, or held one back because its main was rosso. [stillHeld] drops a held
+     * app from the line once its main is green again.
      */
-    fun line(p: Pass?, now: Long = System.currentTimeMillis()): String? {
+    fun line(p: Pass?, now: Long = System.currentTimeMillis(), stillHeld: (String) -> Boolean = { true }): String? {
         if (p == null || now - p.at > LINE_KEEP) return null
         val needs = p.waiting.filter { it.why == NEEDS_TAP }
-        if (p.updated.isEmpty() && needs.isEmpty()) return null
+        val held = p.waiting.filter { it.why == NOT_GREEN && stillHeld(it.title) }
+        if (p.updated.isEmpty() && needs.isEmpty() && held.isEmpty()) return null
         return buildString {
             append("Tagliando, ").append(java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(p.at))).append(": ")
             append(if (p.updated.isEmpty()) "nothing updated" else "updated " + p.updated.joinToString(", ") { "${it.title} ${it.build}" })
             if (needs.isNotEmpty()) append(". ").append(needs.joinToString(", ") { it.title }).append(if (needs.size == 1) " needs a tap to update" else " need a tap to update")
+            if (held.isNotEmpty()) append(". Held back, main rosso: ").append(held.joinToString(", ") { it.title })
         }
     }
 
     /** A demonstration line, for the emulator's pictures (`--es tagliando preview`). */
-    fun preview(c: Context) = save(c, Pass(System.currentTimeMillis(), listOf(Item("Nodo", 112, null), Item("Cielo", 58, null)), listOf(Item("Sveglia", null, ALARM_SOON))))
+    fun preview(c: Context) = save(c, Pass(System.currentTimeMillis(), listOf(Item("Nodo", 112, null), Item("Cielo", 58, null)), listOf(Item("Sveglia", null, ALARM_SOON), Item("Esempio", 53, NOT_GREEN))))
 
     const val ALARM_SOON = "An alarm is due soon"
     const val NEEDS_TAP = "Android asked to confirm"
+    const val NOT_GREEN = "main isn't green"
 
     // ---- Choosing the build -----------------------------------------------------------------------
 
@@ -124,7 +129,10 @@ object Tagliando {
             runCatching {
                 val id = GitHub.appId(c, name) ?: return@runCatching
                 val have = runCatching { c.packageManager.getPackageInfo(id, 0).longVersionCode }.getOrNull() ?: return@runCatching
-                val rel = pick(GitHub.releases(c, name), GitHub.greenOnMain(c, name), have) ?: return@runCatching
+                val releases = GitHub.releases(c, name)
+                val runs = GitHub.builds(c, name, 40)
+                Avaria.heldBack(releases, runs, have)?.let { waiting += Item(title, it, NOT_GREEN) }
+                val rel = pick(releases, runs.filter { it.green }.map { it.number }.toSet(), have) ?: return@runCatching
                 if (name.equals("sveglia", true) && alarmSoon(c)) { waiting += Item(title, rel.number, ALARM_SOON); return@runCatching }
                 val self = id == c.packageName
                 if (self) save(c, Pass(System.currentTimeMillis(), updated + Item(title, rel.number, null), waiting))
