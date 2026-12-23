@@ -9,6 +9,11 @@ adb install -r Officina.apk
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity
 sleep 20; shot rack
+# Avaria on a real app, straight after the first read, before the hourly limit is spent: a picture, not a
+# test, as Collaudo's main may be green by then or GitHub may have stopped answering
+adb shell am start -n $PKG/.MainActivity --es avaria Collaudo; sleep 6; shot avaria-live
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; echo "::notice::Avaria, Collaudo itself: $(adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]\{3,\}"' | head -16 | tr '\n' ' ')"
+adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity; sleep 12
 adb shell input swipe 540 1900 540 700 300; sleep 1; shot rack-lower
 adb shell input swipe 540 700 540 1900 300; sleep 1
 # The Workshop: open the first stage that has apps in it, then its first app's bench

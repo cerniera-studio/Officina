@@ -91,6 +91,11 @@ class MainActivity : Activity() {
     private var giroDemo = false
     /** A demonstration app with a rosso main, for the emulator's pictures (`--es avaria preview`). */
     private var faulty: Bench? = null
+    private var wanted: String? = null
+    private fun openWanted() {
+        val b = shown().firstOrNull { it.repo.equals(wanted, true) } ?: return
+        wanted = null; choose(b)
+    }
     /** The faults already seen, so each lamp blooms once. */
     private val bloomed = HashSet<Long>()
 
@@ -136,7 +141,9 @@ class MainActivity : Activity() {
         }
         // A demonstration fault: Collaudo's own of 22 Dec 2026, under another name
         i?.getStringExtra("avaria")?.let { how ->
-            content.post { faulty = AvariaDemo.bench(how); render(); choose(faulty!!) }
+            // Any other word is an app's name: its real bench, opened once it has been read
+            if (how != "preview" && how != "never") { wanted = how; content.post { openWanted() } }
+            else content.post { faulty = AvariaDemo.bench(how); render(); choose(faulty!!) }
         }
         // A demonstration round for the emulator, where no Cerniera app is installed: kept in a drawer of its own
         i?.getStringExtra("giro")?.let { how ->
@@ -245,7 +252,7 @@ class MainActivity : Activity() {
                 decidedNext?.let { decided = it; bookRead = true }; decidedNext = null
                 result.onSuccess { (b, k, w) -> site = w; benches = b.map { it.copy(title = title(it.repo, w)) }; basket = k; error = null; if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
                     .onFailure { e -> error = if (e is GitHub.Limited || e.cause is GitHub.Limited) limitWords((e as? GitHub.Limited ?: e.cause as GitHub.Limited).resetAt) else (e.message ?: "Couldn't reach GitHub") }
-                if (!isDestroyed) render()
+                if (!isDestroyed) { render(); openWanted() }
             }
         }
     }
@@ -484,7 +491,7 @@ class MainActivity : Activity() {
         val red = b.run?.takeIf { it.rosso }
         if (red != null) {
             val next = Tagliando.pick(b.releases, setOfNotNull(b.streak?.lastGreen), have)?.number
-            into.addView(avariaBlock(red, b.streak, b.fault,
+            into.addView(avariaBlock(b.title.takeIf { wide() }, red, b.streak, b.fault,
                 Avaria.held(Tagliando.on(this), red, b.releases.any { !it.prerelease && it.number == red.number }, have, next),
                 bloom = bloomed.add(red.id),
                 copy = {

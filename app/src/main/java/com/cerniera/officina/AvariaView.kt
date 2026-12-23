@@ -24,10 +24,10 @@ import kotlin.math.min
 /**
  * The fault, first on the bench of an app whose main is rosso: the lamp itself, large enough to be a real
  * one, the check it lit for, and three answers beneath it (since when, elsewhere, Tagliando). Nothing of
- * this is drawn for a green app.
+ * this is drawn for a green app. [app] is named where the bench has no title of its own (the wide panes).
  */
 fun Context.avariaBlock(
-    run: BuildRun, streak: Streak?, fault: MainFault?, held: String, bloom: Boolean, copy: () -> Unit, open: () -> Unit,
+    app: String?, run: BuildRun, streak: Streak?, fault: MainFault?, held: String, bloom: Boolean, copy: () -> Unit, open: () -> Unit,
 ): View = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
     // The surface takes a little of the lamp's light
@@ -41,7 +41,7 @@ fun Context.avariaBlock(
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(text(Avaria.title(fault), 25f, Kit.INK, displayFace = true))
-            addView(text(Avaria.where(run, fault), 13f, Kit.MUTED), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(4) })
+            addView(text(joined((app?.let { "$it, b" } ?: "B") + Avaria.where(run, fault).drop(1)), 13f, Kit.MUTED), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(4) })
         }, LinearLayout.LayoutParams(0, -2, 1f))
     })
     fault?.line?.let { line ->
@@ -50,14 +50,14 @@ fun Context.avariaBlock(
             maxLines = 2; ellipsize = TextUtils.TruncateAt.END
             // Two lines at rest; a tap lets the whole of it out
             setOnClickListener { maxLines = if (maxLines == 2) 12 else 2 }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10) })
     }
     addView(View(context).apply { setBackgroundColor(Kit.HAIRLINE) }, LinearLayout.LayoutParams(-1, px(1)).apply { topMargin = px(10); bottomMargin = px(4) })
     listOf("Rosso" to streak?.let { Avaria.since(it) }, "Elsewhere" to Avaria.elsewhere(fault), "Tagliando" to held).forEach { (name, words) ->
         if (words != null) addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(text(name, 13.5f, Kit.CHAMPAGNE, 500), LinearLayout.LayoutParams(px(84), -2))
-            addView(text(words, 13.5f, if (name == "Elsewhere" && fault?.twin is Twin.Passed) Kit.WARN else Kit.INK), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(text(joined(words), 13.5f, if (name == "Elsewhere" && fault?.twin is Twin.Passed) Kit.WARN else Kit.INK), LinearLayout.LayoutParams(0, -2, 1f))
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10) })
     }
     addView(LinearLayout(context).apply {
@@ -66,6 +66,9 @@ fun Context.avariaBlock(
         addView(primary("Open run", filled = false, onTap = open), LinearLayout.LayoutParams(0, -2, 1f))
     }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(18) })
 }
+
+/** A build and its number never part at the end of a line. */
+private fun joined(s: String) = s.replace(Regex("(?i)(build) (?=\\d)"), "$1\u00a0")
 
 private const val ROSSO_LENS = 0xFFE5242F.toInt()
 
