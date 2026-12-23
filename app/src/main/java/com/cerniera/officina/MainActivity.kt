@@ -47,7 +47,7 @@ data class Bench(val repo: String, val title: String, val appId: String?, val re
                  /** The Kit commit main pins (Telaio), null with no Kit; [kitKnown] false until it has been read. */
                  val kit: String? = null, val kitKnown: Boolean = false,
                  /** Avaria: how long main has been rosso and what is wrong, null while it isn't. */
-                 val streak: Streak? = null, val fault: Fault? = null) {
+                 val streak: Streak? = null, val fault: MainFault? = null) {
     val newest get() = releases.firstOrNull()
     val onMain get() = releases.firstOrNull { !it.prerelease }
 }

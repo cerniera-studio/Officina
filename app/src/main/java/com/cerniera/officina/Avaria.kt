@@ -35,7 +35,7 @@ sealed class Twin {
 }
 
 /** What is wrong with a rosso main, in words. */
-data class Fault(
+data class MainFault(
     val check: String?, val step: String?, val line: String?, val others: List<String> = emptyList(),
     val neverStarted: Boolean = false, val twin: Twin = Twin.Unknown,
 )
@@ -91,12 +91,12 @@ object Avaria {
     fun oneLine(s: String): String = s.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty().replace(Regex("\\s+"), " ")
 
     /** The fault of a rosso run, from its [checks]; [errors] gives the failure annotations of a check. */
-    fun fault(run: BuildRun, checks: List<JobRun>, twin: Twin, errors: (JobRun) -> List<String>): Fault {
+    fun fault(run: BuildRun, checks: List<JobRun>, twin: Twin, errors: (JobRun) -> List<String>): MainFault {
         val failed = checks.filter { it.failed }
         if (run.conclusion == "startup_failure" || (failed.isNotEmpty() && failed.none { it.begun }))
-            return Fault(null, null, failed.firstOrNull()?.let { firstError(errors(it)) }, neverStarted = true, twin = Twin.None)
-        val lead = failed.firstOrNull { it.begun } ?: return Fault(null, null, null, twin = twin)
-        return Fault(checkName(lead.job), lead.step, firstError(errors(lead)), failed.filter { it != lead }.map { checkName(it.job) }, twin = twin)
+            return MainFault(null, null, failed.firstOrNull()?.let { firstError(errors(it)) }, neverStarted = true, twin = Twin.None)
+        val lead = failed.firstOrNull { it.begun } ?: return MainFault(null, null, null, twin = twin)
+        return MainFault(checkName(lead.job), lead.step, firstError(errors(lead)), failed.filter { it != lead }.map { checkName(it.job) }, twin = twin)
     }
 
     // ---- Elsewhere --------------------------------------------------------------------------------------
@@ -125,13 +125,13 @@ object Avaria {
     private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
     private fun day(t: Long, zone: ZoneId) = Instant.ofEpochMilli(t).atZone(zone).format(DAY)
 
-    fun title(f: Fault?): String = when {
+    fun title(f: MainFault?): String = when {
         f == null || (f.check == null && !f.neverStarted) -> "Main didn't pass"
         f.neverStarted -> "Never started"
         else -> f.check!!
     }
 
-    fun where(run: BuildRun, f: Fault?): String = "Build ${run.number}" + when {
+    fun where(run: BuildRun, f: MainFault?): String = "Build ${run.number}" + when {
         f == null -> " · which check failed couldn't be read"
         f.neverStarted -> " · GitHub refused to start it, so nothing was tested"
         else -> (f.step?.let { " · stopped at “$it”" } ?: "") + if (f.others.isNotEmpty()) "\nAlso failed: " + f.others.joinToString(", ") else ""
@@ -143,7 +143,7 @@ object Avaria {
         else "Since ${day(s.since, zone)}, $n. " + (s.lastGreen?.let { "Last green: build $it" } ?: "No green build yet")
     }
 
-    fun elsewhere(f: Fault?): String? = when {
+    fun elsewhere(f: MainFault?): String? = when {
         f == null || f.neverStarted || f.check == null -> null
         else -> {
             val it = if (f.others.isEmpty()) "it" else "they"
@@ -178,7 +178,7 @@ object Avaria {
     }
 
     /** The fault as one message to paste into Claude. */
-    fun message(title: String, run: BuildRun, s: Streak?, f: Fault?, zone: ZoneId = ZoneId.systemDefault()): String = buildString {
+    fun message(title: String, run: BuildRun, s: Streak?, f: MainFault?, zone: ZoneId = ZoneId.systemDefault()): String = buildString {
         append("$title's main is rosso (Avaria, in Officina). Please find the cause and fix it.\n")
         append("\nBuild APK ${run.number}, commit ${run.sha.take(7)}")
         append("\nFailed: ").append(title(f)).append(f?.step?.let { ", at the step \"$it\"" } ?: "")

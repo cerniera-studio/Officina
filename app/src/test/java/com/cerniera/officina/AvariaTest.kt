@@ -108,7 +108,7 @@ class AvariaTest {
     }
 
     @Test fun theMessageHoldsItAll() {
-        val f = Fault("Emulator walk", "Run on emulator", said.last(), twin = Twin.Passed(52, "android16", b52.url))
+        val f = MainFault("Emulator walk", "Run on emulator", said.last(), twin = Twin.Passed(52, "android16", b52.url))
         val m = Avaria.message("Collaudo", b53, Avaria.streak(main, true), f, ZoneOffset.UTC)
         listOf("Collaudo's main is rosso", "Build APK 53, commit 2e58850", "Riscontro: gone", "Since Sun 13 Dec", "build 52 (branch android16)", b53.url, b52.url, "make it steady").forEach { assertTrue(it, m.contains(it)) }
     }

@@ -188,7 +188,7 @@ object GitHub {
      * The fault behind a rosso [run]: its failed checks, the first error, and whether they passed in another
      * build of the same code. Asked only for a rosso app: two reads that are then kept, and the list of builds.
      */
-    fun fault(c: Context, repo: String, run: BuildRun): Fault {
+    fun fault(c: Context, repo: String, run: BuildRun): MainFault {
         val checks = checksOf(c, repo, run)
         val failed = checks.filter { it.failed && it.begun }.map { it.job }
         val twin = if (failed.isEmpty()) Twin.Unknown else runCatching {

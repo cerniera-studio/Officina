@@ -27,7 +27,7 @@ import kotlin.math.min
  * this is drawn for a green app.
  */
 fun Context.avariaBlock(
-    run: BuildRun, streak: Streak?, fault: Fault?, held: String, bloom: Boolean, copy: () -> Unit, open: () -> Unit,
+    run: BuildRun, streak: Streak?, fault: MainFault?, held: String, bloom: Boolean, copy: () -> Unit, open: () -> Unit,
 ): View = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
     // The surface takes a little of the lamp's light
