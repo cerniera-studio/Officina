@@ -41,11 +41,13 @@ class OfficinaApp : Application() {
     override fun onCreate() { super.onCreate(); Crash.install(this, "Officina") }
 }
 
-/** One app on the rack: its repo, its builds, its last run, its checklist and its package name. */
-data class Bench(val repo: String, val title: String, val appId: String?, val releases: List<Release>, val run: Run?, val checks: ChecksFile?, val retired: Boolean,
+/** One app on the rack: its repo, its builds, main's last Build APK run, its checklist and its package name. */
+data class Bench(val repo: String, val title: String, val appId: String?, val releases: List<Release>, val run: BuildRun?, val checks: ChecksFile?, val retired: Boolean,
                  val pulls: List<String> = emptyList(),
                  /** The Kit commit main pins (Telaio), null with no Kit; [kitKnown] false until it has been read. */
-                 val kit: String? = null, val kitKnown: Boolean = false) {
+                 val kit: String? = null, val kitKnown: Boolean = false,
+                 /** Avaria: how long main has been rosso and what is wrong, null while it isn't. */
+                 val streak: Streak? = null, val fault: Fault? = null) {
     val newest get() = releases.firstOrNull()
     val onMain get() = releases.firstOrNull { !it.prerelease }
 }
@@ -87,6 +89,10 @@ class MainActivity : Activity() {
     private var giro: GiroView? = null
     private var giroOn = false
     private var giroDemo = false
+    /** A demonstration app with a rosso main, for the emulator's pictures (`--es avaria preview`). */
+    private var faulty: Bench? = null
+    /** The faults already seen, so each lamp blooms once. */
+    private val bloomed = HashSet<Long>()
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
@@ -127,6 +133,10 @@ class MainActivity : Activity() {
             val one = Decided("Esempio", "a demonstration idea, with a line long enough to wrap: on the charger, the app shows the hours put back and the time there'll be enough for your usual day",
                 java.time.LocalDate.now().minusDays(1), "Riserva") to Standing(Progress.WAITING, "Nothing in Riserva names it yet")
             decided = listOf(one); render(); openDecided(one.first, one.second)
+        }
+        // A demonstration fault: Collaudo's own of 22 Dec 2026, under another name
+        i?.getStringExtra("avaria")?.let { how ->
+            content.post { faulty = AvariaDemo.bench(how); render(); choose(faulty!!) }
         }
         // A demonstration round for the emulator, where no Cerniera app is installed: kept in a drawer of its own
         i?.getStringExtra("giro")?.let { how ->
@@ -183,17 +193,18 @@ class MainActivity : Activity() {
                 val rack = repos.filter { !it.archived && it.name !in NOT_APPS }.map { r ->
                     io.submit<Bench?> {
                         val name = r.name
-                        val fresh = Read.needed(this, name, r.pushed, known[name]?.run)
+                        val fresh = Read.needed(this, name, r.pushed)
                         val read = {
                             val releases = GitHub.releases(this, name)
                             if (releases.isEmpty()) null
                             else {
                                 // The Kit pin: failing to read it keeps the last one known
                                 val pin = runCatching { GitHub.kitPin(this, name) }
-                                Bench(name, title(name, site), GitHub.appId(this, name), releases, runCatching { GitHub.latestRun(this, name) }.getOrNull(),
+                                val before = known[name]
+                                Bench(name, title(name, site), GitHub.appId(this, name), releases, before?.run,
                                     runCatching { GitHub.checks(this, name) }.getOrNull(), name.lowercase() in retired,
                                     runCatching { GitHub.pulls(this, name) }.getOrDefault(emptyList()),
-                                    pin.getOrElse { known[name]?.kit }, pin.isSuccess || known[name]?.kitKnown == true)
+                                    pin.getOrElse { known[name]?.kit }, pin.isSuccess || known[name]?.kitKnown == true, before?.streak, before?.fault)
                             }
                         }
                         // One app failing to read keeps what was last known of it, never sinks the rest
@@ -201,7 +212,7 @@ class MainActivity : Activity() {
                             val b = if (fresh) read() else GitHub.kept(read)
                             if (fresh && !GitHub.limited) Read.done(this, name, r.pushed)
                             b
-                        }.getOrElse { known[name] }
+                        }.getOrElse { known[name] }?.let { lit(it, fresh) }
                     }
                 }.mapNotNull { it.get() }.sortedByDescending { it.newest?.published ?: 0L }
                 // Telaio: Kit main, then one comparison per pin in use (most apps share a pin)
@@ -239,6 +250,23 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * The app's lamp (Avaria, 23 Dec 2026): main's Build APK runs and, when the newest is rosso, the fault.
+     * A run can start or be run again without a push, so the lamp is always asked about with a token (an
+     * unchanged answer costs nothing); without one, only after a push or while it isn't green.
+     */
+    private fun lit(b: Bench, fresh: Boolean): Bench = runCatching {
+        val n = 12
+        val ask = fresh || Token.get(this, GitHub.owner(b.repo)) != null
+        var runs = if (ask) GitHub.builds(this, b.repo, n) else GitHub.kept { GitHub.builds(this, b.repo, n) }
+        if (!ask && runs.firstOrNull()?.green != true) runs = GitHub.builds(this, b.repo, n)
+        val run = runs.firstOrNull()
+        if (run?.rosso != true) b.copy(run = run, streak = null, fault = null)
+        else b.copy(run = run, streak = GitHub.streak(this, b.repo, runs, n),
+            // Not readable just now: what was known of this same run stands
+            fault = runCatching { GitHub.fault(this, b.repo, run) }.getOrElse { b.fault.takeIf { _ -> b.run?.id == run.id && b.run.attempt == run.attempt } })
+    }.getOrElse { b }
+
     /** How far each idea sent into development has got, asking only about those not yet recorded as built. */
     private fun standings(book: String, repos: List<String>, rack: List<Bench>): List<Pair<Decided, Standing>> =
         Stages.decided(book).filter { it.built == null }.map { d ->
@@ -254,10 +282,10 @@ class MainActivity : Activity() {
     private fun limitWords(at: Long) = "GitHub's hourly limit is reached until " +
         java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) + ". A token raises it (Settings, below)."
 
-    private fun installed(b: Bench): Long? = b.appId?.let { id -> runCatching { packageManager.getPackageInfo(id, 0).longVersionCode }.getOrNull() }
+    private fun installed(b: Bench): Long? = if (b === faulty) AvariaDemo.ON_PHONE else b.appId?.let { id -> runCatching { packageManager.getPackageInfo(id, 0).longVersionCode }.getOrNull() }
 
     // Retired apps are never shown or named in the app (29 Nov 2026)
-    private fun shown() = benches.filter { !it.retired }
+    private fun shown() = listOfNotNull(faulty) + benches.filter { !it.retired }
 
     // ---- Drawing -----------------------------------------------------------------------------
 
@@ -318,7 +346,7 @@ class MainActivity : Activity() {
         screen.add(frame)
         screen.section("The rack", Tier.APP)
         // Tagliando's morning line: what was updated overnight, for the day after (5 Dec 2026)
-        Tagliando.line(Tagliando.last(this))?.let { line ->
+        Tagliando.line(Tagliando.last(this), stillHeld = { t -> benches.firstOrNull { title(it.repo) == t }?.run?.green != true })?.let { line ->
             val words = android.text.SpannableString(line)
             words.setSpan(android.text.style.ForegroundColorSpan(Kit.CHAMPAGNE), 0, line.indexOf(':').coerceAtLeast(0), android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             screen.add(text(words, 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(10)) })
@@ -361,7 +389,7 @@ class MainActivity : Activity() {
         panes.record(row, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0), "bench" to bench))
     }
 
-    /** The rack: one row per app, newest build first, each with the lamp of its last run. */
+    /** The rack: one row per app, newest build first, each with the lamp of main's build. */
     private fun rack(): LinearLayout {
         val card = Card(this)
         val list = shown()
@@ -390,8 +418,8 @@ class MainActivity : Activity() {
             card.row(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                // The lamp of the last run: green passed, amber running, rosso failed
-                addView(View(this@MainActivity).apply { background = rounded(lamp(b.run), px(5).toFloat()) },
+                // The lamp reads the app's Build APK on main and nothing else: green passed, amber running, rosso failed
+                addView(View(this@MainActivity).apply { background = rounded(lamp(b.run), px(5).toFloat()); contentDescription = lampWords(b.run) },
                     LinearLayout.LayoutParams(px(10), px(10)).apply { marginStart = px(16) })
                 addView(r, LinearLayout.LayoutParams(0, -2, 1f))
                 // A build not yet looked at carries a champagne dot
@@ -415,12 +443,20 @@ class MainActivity : Activity() {
         return out
     }
 
-    private fun lamp(r: Run?): Int = when {
+    private fun lamp(r: BuildRun?): Int = when {
         r == null -> withAlpha(Kit.MUTED, 0.5f)
-        r.status != "completed" -> Kit.WARN
-        r.conclusion == "success" -> Kit.GOOD
-        r.conclusion == "failure" -> Kit.ROSSO
+        !r.done -> Kit.WARN
+        r.green -> Kit.GOOD
+        r.rosso -> Kit.ROSSO
         else -> Kit.MUTED
+    }
+
+    private fun lampWords(r: BuildRun?): String = "Main's build: " + when {
+        r == null -> "not read yet"
+        !r.done -> "running"
+        r.green -> "passed"
+        r.rosso -> "failed"
+        else -> r.conclusion ?: r.status
     }
 
     private fun checksLeft(b: Bench): Int? = b.checks?.let { f -> Checks.parse(f.text).count { !Checks.ticked(this, b.repo, it) } }
@@ -444,7 +480,21 @@ class MainActivity : Activity() {
     /** One app's bench: its builds, what is still to see on the Fold, and the emulator's pictures. */
     private fun bench(b: Bench, into: LinearLayout) {
         val have = installed(b)
-        into.addView(eyebrow("Builds").apply { setPadding(px(4), px(6), 0, px(10)) })
+        // Avaria: a rosso main explains itself first. Green says nothing at all.
+        val red = b.run?.takeIf { it.rosso }
+        if (red != null) {
+            val next = Tagliando.pick(b.releases, setOfNotNull(b.streak?.lastGreen), have)?.number
+            into.addView(avariaBlock(red, b.streak, b.fault,
+                Avaria.held(Tagliando.on(this), red, b.releases.any { !it.prerelease && it.number == red.number }, have, next),
+                bloom = bloomed.add(red.id),
+                copy = {
+                    (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("Avaria", Avaria.message(b.title, red, b.streak, b.fault)))
+                    toastLine("Copied. Paste it into a new chat in the Cerniera-studio project")
+                },
+                open = { view(red.url) }), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6) })
+        }
+        into.addView(eyebrow("Builds").apply { setPadding(px(4), px(if (red != null) 24 else 6), 0, px(10)) })
         val builds = Card(this)
         listOfNotNull(b.newest, b.onMain.takeIf { it != b.newest }).forEach { rel ->
             val n = rel.number
@@ -453,12 +503,8 @@ class MainActivity : Activity() {
             val sub = origin(rel).replaceFirstChar { it.uppercase() } + ", " + ago(rel.published)
             builds.row(Row(this, "Build ${n ?: rel.tag}", sub, end) { if (canInstall) install(b, rel) }.apply { subView.text = flagBranches(sub) })
         }
-        b.run?.let { run ->
-            builds.row(Row(this, "Last run: " + when {
-                run.status != "completed" -> "running"
-                run.conclusion == "success" -> "passed"
-                else -> run.conclusion ?: run.status
-            }, "${run.name} on ${run.branch}, ${ago(run.created)}", endValue("Open  ›", Kit.CHAMPAGNE)) { view(run.url) })
+        b.run?.takeIf { !it.rosso }?.let { run ->
+            builds.row(Row(this, lampWords(run), "Build ${run.number}, ${ago(run.created)}", endValue("Open  ›", Kit.CHAMPAGNE)) { view(run.url) })
         }
         if (have != null) {
             val sub = "Build $have" + (b.releases.firstOrNull { it.number == have }?.takeIf { it.prerelease }?.let { ", ${origin(it)}" } ?: "")
@@ -1339,7 +1385,8 @@ class MainActivity : Activity() {
             "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. Waiting to start is the ideas you sent into development that no work names yet. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
             "The holding basket" to "Up to 13 undecided ideas, grouped by the app each would join (or New apps). Each shows two figures: how long it has been in the basket, and when you last looked at it. The lamp follows the second: green under 7 days, amber 7 to 13, rosso 14 or more and ready for a decision. Order them by last look or by time in the basket with the switch at the top. Tap an idea to keep it for now (the lamp goes back to green), send it into development, or drop it; the change is saved to BASKET.md on main, so it needs the token with Contents write. At 13 the basket is full: one idea leaves before another goes in.",
             "Into development" to "Saying yes doesn't start the work by itself. The idea moves to Waiting to start and gives you the message that does: copy it and paste it into a new chat in the Cerniera-studio project. Officina then watches the app it belongs to for a pull request, a branch or a change on main with the idea's name, and moves it to Building, then off the list once it is on main.",
-            "Tagliando" to "While the Fold is charging, resting and on Wi-Fi, Officina installs each app's newest green build from main: only builds from main whose run passed, only for apps already on the phone, and never an older build than the phone has. Branch builds are never installed overnight. Sveglia is left alone when an alarm is due within two hours, and Officina updates itself last. In the morning one line above the rack says what was updated; Settings has the full account and the switch.",
+            "Tagliando" to "While the Fold is charging, resting and on Wi-Fi, Officina installs each app's newest green build from main: only builds from main whose run passed, only for apps already on the phone, and never an older build than the phone has. Branch builds are never installed overnight. Sveglia is left alone when an alarm is due within two hours, and Officina updates itself last. In the morning one line above the rack says what was updated and which apps were held back because their main is rosso; Settings has the full account and the switch.",
+            "The lamps" to "Each lamp on the rack reads one thing: the app's Build APK on main. Green passed, amber running, rosso failed. A branch, or any other job on GitHub, never lights it. When it is rosso the app's bench opens with the fault: which check failed and its first error, since when, whether the same check passed on the same code in another build (then it may be flaky), and what Tagliando is doing about it. Copy for Claude puts all of it in one message. A build GitHub refused to start is said to be that, not a failed test.",
             "Telaio" to "The Kit each app is built on: the Kit commit its main pins, and how far that is behind Kit main. Every app follows Kit main by itself (12 Dec 2026): the Kit's Telaio workflow brings each Kit change to Collaudo first, then to every other app a day after it reaches Collaudo's main, or straight away when you tap Release in the Telaio sheet. Each bring-up moves only the app's Kit pin, on a branch named telaio-kit-…; the app's own build and tests run there, and once every run is green it is merged into main and the branch removed. A red run, or a merge conflict, leaves it on the branch, main untouched, said in amber; a red Collaudo holds every other app back. Kit changes no app builds (text, workflows, the lab) move nothing and count as current. Pause holds everything until you resume. An app pinned to a Kit commit not yet on Kit main is never moved. Release and Pause need the token with Actions: Read and write; the workflow itself needs the TELAIO_TOKEN secret in the Kit repo.",
             "Giro" to "Every check still to see on the Fold, from every app on the phone, walked as one round. It asks for what can be seen the way you are holding the phone, newest builds first, then says which way to turn it. Open the app, look, come back, and say Seen, Not right (with a few words) or Later. Ten is a round, and it ends as one report to paste into Claude. Checks that need the charger, a night, a heavy day or the dark wait, and come forward when you open Officina in that moment; a heavy day is taken to be 40% battery or less between noon and nine in the evening. A line that names several shapes is ticked once it has been seen in each. Not right stays on the phone, and that check returns when a newer build is installed.",
             "Reading again" to "Officina reads the studio when you open it, and again after two minutes away. Tap the pill at the top to read it now.",
@@ -1356,17 +1403,16 @@ class MainActivity : Activity() {
 
 /**
  * When each app was last read in full, and the push it saw then. An app is asked about again only when
- * it has been pushed to since, when its last run was still going, or when the push was recent enough
- * that its build may still have been publishing (a build takes about ten minutes; 40 allows the
- * emulator test too).
+ * it has been pushed to since, or when the push was recent enough that its build may still have been
+ * publishing (a build takes about ten minutes; 40 allows the emulator test too). Its lamp is read apart.
  */
 object Read {
     private fun of(c: android.content.Context) = c.getSharedPreferences("officina_read", android.content.Context.MODE_PRIVATE)
-    fun needed(c: android.content.Context, repo: String, pushed: Long, run: Run?): Boolean {
+    fun needed(c: android.content.Context, repo: String, pushed: Long): Boolean {
         val p = of(c)
         val sawPush = p.getLong("pushed:$repo", -1L)
         val readAt = p.getLong("at:$repo", 0L)
-        return sawPush != pushed || (run != null && run.status != "completed") || readAt - pushed < 40 * 60_000L
+        return sawPush != pushed || readAt - pushed < 40 * 60_000L
     }
     fun done(c: android.content.Context, repo: String, pushed: Long) =
         of(c).edit().putLong("pushed:$repo", pushed).putLong("at:$repo", System.currentTimeMillis()).apply()

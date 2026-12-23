@@ -19,9 +19,6 @@ data class Release(
 /** A release file. [api] is set for a private repo's file, which is fetched through the API with the token. */
 data class Asset(val name: String, val url: String, val size: Long, val api: String? = null)
 
-/** The latest workflow run on a repo: its lamp. */
-data class Run(val name: String, val status: String, val conclusion: String?, val branch: String, val created: Long, val url: String)
-
 /** One repo's checklist file and the version GitHub holds (needed to save ticks back). */
 data class ChecksFile(val text: String, val sha: String)
 
@@ -137,23 +134,67 @@ object GitHub {
         }.filter { it.apk != null }.sortedWith(compareByDescending<Release> { it.number ?: -1L }.thenByDescending { it.published })
     }
 
-    fun latestRun(c: Context, repo: String): Run? {
-        val o = JSONObject(get(c, "/repos/${slug(repo)}/actions/runs?per_page=1") ?: return null)
-        val r = o.optJSONArray("workflow_runs")?.optJSONObject(0) ?: return null
-        return Run(r.optString("name"), r.optString("status"), r.optString("conclusion").takeIf { it.isNotBlank() && it != "null" },
-            r.optString("head_branch"), time(r.optString("created_at")), r.optString("html_url"))
-    }
+    // ---- Avaria: the app's own build, and what is wrong with it (23 Dec 2026) ----------------------------
 
     /**
-     * The build numbers on main that came out green (5 Dec 2026, for Tagliando): Build APK runs on main
-     * that passed, build and emulator test alike. A build's number is its Build APK run number.
+     * An app's Build APK runs, newest first: on main, or on every branch with [main] false. Asked for by the
+     * workflow's file, so no other workflow (a board sync, a launch test) can stand in for it; a repo that
+     * keeps it in another file is read by the workflow's name.
      */
-    fun greenOnMain(c: Context, repo: String): Set<Long> {
-        val o = JSONObject(get(c, "/repos/${slug(repo)}/actions/runs?branch=main&status=success&per_page=40") ?: return emptySet())
-        val a = o.optJSONArray("workflow_runs") ?: return emptySet()
+    fun builds(c: Context, repo: String, count: Int, main: Boolean = true): List<BuildRun> {
+        val branch = if (main) "branch=main&" else ""
+        val body = get(c, "/repos/${slug(repo)}/actions/workflows/${Avaria.FLOW}/runs?${branch}per_page=$count")
+            ?: get(c, "/repos/${slug(repo)}/actions/runs?${branch}per_page=100") ?: return emptyList()
+        val a = JSONObject(body).optJSONArray("workflow_runs") ?: return emptyList()
         return (0 until a.length()).map { a.getJSONObject(it) }
-            .filter { it.optString("name") == "Build APK" && it.optString("head_branch") == "main" && it.optString("conclusion") == "success" }
-            .map { it.optLong("run_number") }.toSet()
+            .filter { it.optString("name") == Avaria.NAME && (!main || it.optString("head_branch") == "main") }
+            .map {
+                BuildRun(it.getLong("id"), it.optLong("run_number"), it.optInt("run_attempt", 1), it.optString("head_branch"), it.optString("status"),
+                    it.optString("conclusion").takeIf { s -> s.isNotBlank() && s != "null" }, time(it.optString("created_at")), it.optString("html_url"),
+                    it.optString("head_sha"), it.optJSONObject("head_commit")?.optString("tree_id").orEmpty())
+            }
+    }
+
+    /** How long main has been rosso, reading further back when the first runs hold no green one. */
+    fun streak(c: Context, repo: String, runs: List<BuildRun>, asked: Int): Streak? {
+        val s = Avaria.streak(runs, whole = runs.size < asked) ?: return null
+        if (!s.open) return s
+        val more = runCatching { builds(c, repo, 60) }.getOrNull()?.takeIf { it.firstOrNull()?.id == runs.first().id } ?: return s
+        return Avaria.streak(more, whole = more.size < 60)
+    }
+
+    /** The checks of one finished run. That attempt never changes, so it is asked for once and kept. */
+    private fun checksOf(c: Context, repo: String, r: BuildRun): List<JobRun> = once {
+        val a = JSONObject(get(c, "/repos/${slug(repo)}/actions/runs/${r.id}/attempts/${r.attempt}/jobs?per_page=50") ?: return@once emptyList()).optJSONArray("jobs") ?: JSONArray()
+        (0 until a.length()).map { a.getJSONObject(it) }.map { j ->
+            val st = j.optJSONArray("steps") ?: JSONArray()
+            val steps = (0 until st.length()).map { st.getJSONObject(it) }
+            JobRun(j.getLong("id"), j.optString("name"), j.optString("conclusion").takeIf { it.isNotBlank() && it != "null" },
+                steps.firstOrNull { it.optString("conclusion") in setOf("failure", "timed_out") }?.optString("name"), steps.isNotEmpty())
+        }
+    }
+
+    /** What a check said as it failed, newest first. Empty when the token may not read it (a private repo's). */
+    private fun errorsOf(c: Context, repo: String, k: JobRun): List<String> = runCatching {
+        once {
+            val a = JSONArray(get(c, "/repos/${slug(repo)}/check-runs/${k.id}/annotations?per_page=100") ?: "[]")
+            (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("annotation_level") == "failure" }.map { it.optString("message") }
+        }
+    }.getOrDefault(emptyList())
+
+    private fun <T> once(block: () -> T): T = kept(block)
+
+    /**
+     * The fault behind a rosso [run]: its failed checks, the first error, and whether they passed in another
+     * build of the same code. Asked only for a rosso app: two reads that are then kept, and the list of builds.
+     */
+    fun fault(c: Context, repo: String, run: BuildRun): Fault {
+        val checks = checksOf(c, repo, run)
+        val failed = checks.filter { it.failed && it.begun }.map { it.job }
+        val twin = if (failed.isEmpty()) Twin.Unknown else runCatching {
+            Avaria.sameCode(run, builds(c, repo, 50, main = false))?.take(4)?.let { l -> Avaria.twin(failed, l.map { it to checksOf(c, repo, it) }) }
+        }.getOrNull() ?: Twin.Unknown
+        return Avaria.fault(run, checks, twin) { errorsOf(c, repo, it) }
     }
 
     /** FOLD_CHECKS.md, if the repo keeps one. */

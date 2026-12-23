@@ -7,6 +7,13 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [x] Every Cerniera app appears, newest build first, with its run lamp
 - [x] "On the phone" shows the build actually installed for each app
 
+## Avaria
+
+- [ ] Each app's lamp on the rack matches its Build APK on main on GitHub, whatever its branches or other jobs are doing
+- [ ] An app with a rosso lamp: its bench opens with the fault, what failed, since when, elsewhere and Tagliando
+- [ ] Copy for Claude pastes into Claude as one message
+- [ ] The morning line names an app held back because its main is rosso <!-- giro: night -->
+
 ## The Workshop
 
 - [x] The four stages each name the right apps (Cielo under Building while its newest build is on a branch)

@@ -38,4 +38,14 @@ class TagliandoTest {
         assertNull(Tagliando.line(Tagliando.Pass(1_000L, emptyList(), listOf(Tagliando.Item("Sveglia", 30, Tagliando.ALARM_SOON))), now = 2_000L))
         assertNull(Tagliando.line(Tagliando.Pass(0L, listOf(Tagliando.Item("Nodo", 112, null)), emptyList()), now = Tagliando.LINE_KEEP + 1))
     }
+
+    @Test fun theMorningLineNamesHeldApps() {
+        val p = Tagliando.Pass(1_000L, listOf(Tagliando.Item("Nodo", 112, null)), listOf(Tagliando.Item("Collaudo", 53, Tagliando.NOT_GREEN)))
+        assertTrue(Tagliando.line(p, now = 2_000L)!!.endsWith(": updated Nodo 112. Held back, main rosso: Collaudo"))
+        // Nothing updated is still worth saying when an app was held
+        assertTrue(Tagliando.line(p.copy(updated = emptyList()), now = 2_000L)!!.endsWith(": nothing updated. Held back, main rosso: Collaudo"))
+        // Green again since: the line lets it go
+        assertTrue(Tagliando.line(p, now = 2_000L, stillHeld = { false })!!.endsWith(": updated Nodo 112"))
+        assertNull(Tagliando.line(p.copy(updated = emptyList()), now = 2_000L, stillHeld = { false }))
+    }
 }
