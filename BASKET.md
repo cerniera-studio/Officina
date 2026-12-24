@@ -14,6 +14,7 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 - **Precedenza** (added 2026-12-20; for Fold Motion): when the camera is open, a call is live or a film is playing full screen, the fold transition gives way to a single line of light along the crease; every other fold plays in full as now
 - **Sigillo** (added 2026-12-21; for Nastro): albums added to the phone appear on the shelf by themselves, still in cellophane, and deleted albums are taken off; today Nastro only reads the music library when it starts
 - **Catasto** (added 2026-12-21; for Indagine): each company file shows the land and property the company holds in England and Wales, from HM Land Registry's two free monthly datasets, matched on the phone by company number, with three new red flags; the data licence says HM Land Registry may refuse uses outside its terms and it isn't confirmed that paid consultancy work is allowed, so read the licence before building anything; start with the overseas file (37 MB), as the UK file (1.57 GB) is too big to keep on the phone as it is
+- **Ramo** (added 2026-12-24; for Indagine): a branch, the line that runs out from a trunk: a company file shows the UK companies that this company controls, as well as those that control it, from Companies House's free daily list of every person with significant control, matched on the phone; Indagine can then walk a group down as well as up
 
 ## Left the basket
 
