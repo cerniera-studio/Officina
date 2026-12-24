@@ -10,7 +10,6 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 
 - **Istanza** (added 2026-12-11; reviewed 2026-12-18; for Indagine): Gazette corporate insolvency notices, winding-up petitions first, in every dossier and the watchlist; a petition is advertised before the Companies House register changes, needs no key, and fetching the whole day's notices means no company you're looking at leaves the phone
 - **Trefolo** (added 2026-12-14; reviewed 2026-12-18; for Nodo): a reminder can hold a short list; typing "Pack: passport, charger" ties one knot with two strands; today a knot holds one line of text
-- **Deroga** (added 2026-12-18; reviewed 2026-12-18; for Sveglia): a one-off exemption from a rule: roll the next alarm for tomorrow alone, earlier, later or not at all; the repeating alarm never changes, and the ordinary time returns by itself the day after
 - **Precedenza** (added 2026-12-20; for Fold Motion): when the camera is open, a call is live or a film is playing full screen, the fold transition gives way to a single line of light along the crease; every other fold plays in full as now
 - **Sigillo** (added 2026-12-21; for Nastro): albums added to the phone appear on the shelf by themselves, still in cellophane, and deleted albums are taken off; today Nastro only reads the music library when it starts
 - **Catasto** (added 2026-12-21; for Indagine): each company file shows the land and property the company holds in England and Wales, from HM Land Registry's two free monthly datasets, matched on the phone by company number, with three new red flags; the data licence says HM Land Registry may refuse uses outside its terms and it isn't confirmed that paid consultancy work is allowed, so read the licence before building anything; start with the overseas file (37 MB), as the UK file (1.57 GB) is too big to keep on the phone as it is
@@ -20,6 +19,7 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 
 How each idea left, newest first. Read by the Bottega sync (and by the Daily App Ideas task, which doesn't offer a dropped idea again).
 
+- **Deroga** (into development 2026-12-24; in Sveglia): a one-off exemption from a rule: roll the next alarm for tomorrow alone, earlier, later or not at all; the repeating alarm never changes, and the ordinary time returns by itself the day after
 - **Faro** (dropped 2026-12-18): a lamp on each partner's phone, lit by a gesture: one flash "thinking of you", two "thank you", steady "home safe"
 - **Cucitura** (into development 2026-12-18; in Fold Taskbar; built 2026-12-19): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
 - **Rifornimento** (into development 2026-12-17; in Riserva; built 2026-12-19): on the charger, Riserva shows the main-screen hours put back and the time there'll be enough for your usual day; today it says nothing while charging
