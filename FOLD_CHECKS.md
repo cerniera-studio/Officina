@@ -26,14 +26,14 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 ## Giro
 
 - [x] The Workshop's first row says how many are to see, and opens the round
-- [ ] Open goes to the app; coming back, the same check is waiting with Seen, Not right and Later
+- [x] Open goes to the app; coming back, the same check is waiting with Seen, Not right and Later
 - [x] Turning the phone changes the check to one that can be seen that way, and the count doesn't move
 - [ ] While the hinge moves only the app's name is left; the check settles in once it is still <!-- giro: main -->
 - [ ] Half-folded on its side: the check above the crease, the lap and the answers below <!-- giro: half-folded -->
-- [ ] Not right: the keyboard leaves the words and Keep in view, and the note is in the report
+- [x] Not right: the keyboard leaves the words and Keep in view, and the note is in the report
 - [x] Copy the report pastes into Claude as one message, faults first
 - [x] Opened on the charger, the charging checks come first <!-- giro: charging -->
-- [ ] Back closes a sheet, then the round, and only then Officina
+- [x] Back closes a sheet, then the round, and only then Officina
 
 ## The site
 
@@ -55,21 +55,21 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [x] A branch build on the rack is never installed overnight
 - [x] With an alarm set inside two hours, Sveglia is left alone and Settings says why <!-- giro: night -->
 - [x] Officina updates itself last, and the line still names it <!-- giro: night -->
-- [ ] Settings: the switch turns it off, and the last pass is told in full there
+- [x] Settings: the switch turns it off, and the last pass is told in full there
 
 ## Checks
 
-- [ ] Ticks survive closing the app
+- [x] Ticks survive closing the app
 - [x] Share the report gives readable plain words
 - [ ] With a token, Save ticks to GitHub writes the ticks into the repo's FOLD_CHECKS.md
 
 ## Collaudo
 
-- [ ] After Collaudo walks an app, its bench shows "Walked on the Fold" and the clean Shapes lines are ticked
-- [ ] An app walked on two builds: its bench says what changed ("4 gone, 1 new, since build 60")
-- [ ] Setting the last finding of a shape aside in Collaudo ticks its Shapes line here as "clean, 1 set aside"; bringing it back takes the tick off
+- [x] After Collaudo walks an app, its bench shows "Walked on the Fold" and the clean Shapes lines are ticked
+- [x] An app walked on two builds: its bench says what changed ("4 gone, 1 new, since build 60")
+- [x] Setting the last finding of a shape aside in Collaudo ticks its Shapes line here as "clean, 1 set aside"; bringing it back takes the tick off
 
 ## Shapes
 
-- [ ] Cover upright: the rack, a bench in a sheet
+- [x] Cover upright: the rack, a bench in a sheet
 - [ ] Cover turned and main screen: rack and bench side by side, each scrolling
