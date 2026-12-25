@@ -8,7 +8,7 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 
 ## In the basket
 
-- **Istanza** (added 2026-12-11; reviewed 2026-12-18; for Indagine): Gazette corporate insolvency notices, winding-up petitions first, in every dossier and the watchlist; a petition is advertised before the Companies House register changes, needs no key, and fetching the whole day's notices means no company you're looking at leaves the phone
+- **Istanza** (added 2026-12-11; reviewed 2026-12-25; for Indagine): Gazette corporate insolvency notices, winding-up petitions first, in every dossier and the watchlist; a petition is advertised before the Companies House register changes, needs no key, and fetching the whole day's notices means no company you're looking at leaves the phone
 - **Trefolo** (added 2026-12-14; reviewed 2026-12-18; for Nodo): a reminder can hold a short list; typing "Pack: passport, charger" ties one knot with two strands; today a knot holds one line of text
 - **Precedenza** (added 2026-12-20; for Fold Motion): when the camera is open, a call is live or a film is playing full screen, the fold transition gives way to a single line of light along the crease; every other fold plays in full as now
 - **Sigillo** (added 2026-12-21; for Nastro): albums added to the phone appear on the shelf by themselves, still in cellophane, and deleted albums are taken off; today Nastro only reads the music library when it starts
