@@ -1270,7 +1270,11 @@ class MainActivity : Activity() {
         into.addView(eyebrow("Kit").apply { setPadding(px(4), px(14), 0, px(10)) })
         val card = Card(this)
         val at = place(b)
-        val row = Row(this, at.stand.heading, at.words + "\n" + Telaio.state(w))
+        val row = Row(this, at.stand.heading, when (at.stand) {
+            Telaio.Stand.UNREAD -> "GitHub hasn't been read for this app yet"
+            Telaio.Stand.OFF -> at.words
+            else -> at.words + "\n" + Telaio.state(w)
+        })
         if (at.stand == Telaio.Stand.STUCK) row.subView.text = android.text.SpannableString(row.subView.text).apply {
             setSpan(android.text.style.ForegroundColorSpan(Kit.WARN), 0, at.words.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE) }
         card.row(if (at.stand == Telaio.Stand.OFF) row else LinearLayout(this).apply {

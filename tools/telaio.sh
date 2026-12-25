@@ -8,8 +8,10 @@ bad() { echo "::error::Telaio: $1" | tee -a shapes.txt; fail=1; }
 glass() { adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | sed "s/&apos;/'/g"; }
 start() { adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity --es telaio "$1" >/dev/null; sleep 10; }
 adb shell settings put system accelerometer_rotation 0
+# The emulator's own launcher runs out of memory as the screen changes shape, and its error box covers the page
+adb shell settings put global hide_error_dialogs 1
 for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 320 1 400 700 350" "main-portrait 1503x1568 280 0 350 1300 800" "main-landscape 1503x1568 280 1 350 1300 800"; do
-  set -- $s; adb shell wm size "$2"; adb shell wm density "$3"; adb shell settings put system user_rotation "$4"; sleep 3
+  set -- $s; adb shell wm size "$2"; adb shell wm density "$3"; adb shell settings put system user_rotation "$4"; adb shell am force-stop com.google.android.apps.nexuslauncher; sleep 3
   for night in no yes; do
     adb shell cmd uimode night $night; start preview
     seen=""
