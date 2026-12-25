@@ -30,11 +30,7 @@ for shape in "cover-portrait 823x1920 320 0" "cover-landscape 823x1920 320 1" "m
 done
 adb shell settings put system user_rotation 0; adb shell wm size reset; adb shell wm density reset; sleep 3
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity; sleep 15
-# Telaio: the Kit row ("Kit main 1a2b3c4") and its sheet, every app with its Kit
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-kb=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -F 'text="Kit main' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
-if [ -n "$kb" ]; then set -- $kb; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 3; shot telaio; adb shell input keyevent KEYCODE_BACK; sleep 2; fi
-adb shell input swipe 540 1700 540 900 300; sleep 1   # the rack now stands below the Workshop
+for i in 1 2 3; do adb shell input swipe 540 1700 540 900 300; sleep 1; done   # the rack now stands below the Workshop
 tap_text "Sveglia"; sleep 8; shot bench-sveglia
 adb shell input swipe 540 1900 540 700 300; sleep 3; shot bench-sveglia-lower
 adb shell input keyevent KEYCODE_BACK; sleep 1
@@ -47,6 +43,8 @@ adb shell am start -n $PKG/.MainActivity --es tagliando now; sleep 15
 adb shell run-as $PKG cat shared_prefs/tagliando.xml || true
 adb shell am start -n $PKG/.MainActivity --es tagliando preview; sleep 5
 
+bash tools/telaio.sh || telaiofail=1
+
 bash tools/avaria.sh || avariafail=1
 
 bash tools/giro.sh || girofail=1
@@ -55,4 +53,4 @@ bash tools/shapes.sh
 
 adb logcat -d > app-log.txt
 if crashed; then echo "::error::Officina crashed"; exit 1; fi
-if [ -n "$waitfail$girofail$avariafail" ]; then exit 1; fi
+if [ -n "$waitfail$girofail$avariafail$telaiofail" ]; then exit 1; fi

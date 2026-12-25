@@ -7,6 +7,13 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [x] Every Cerniera app appears, newest build first, with its run lamp
 - [x] "On the phone" shows the build actually installed for each app
 
+## Telaio's lamps
+
+- [ ] The words above the lamps say whether there is anything for you to do, and match the lamps
+- [ ] An app being updated has an amber lamp that breathes; it turns green once its update is on main
+- [ ] Bring all up now turns the queued lamps amber within a few minutes
+- [ ] Tapping an app's lamp opens its bench, on the cover and on the main screen
+
 ## Avaria
 
 - [x] Each app's lamp on the rack matches its Build APK on main on GitHub, whatever its branches or other jobs are doing

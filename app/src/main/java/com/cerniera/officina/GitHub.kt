@@ -388,10 +388,11 @@ object GitHub {
         val apps = o.optJSONObject("apps") ?: JSONObject()
         fun t(k: String) = o.optString(k).takeIf { it.isNotBlank() && it != "null" }?.let { time(it) } ?: 0L
         return Telaio.Auto(o.optString("stage"), o.optString("kit").takeIf { it.length == 40 }, t("checked"),
-            o.optString("canary", "Collaudo"), t("canarySince"), t("releaseAt"),
+            o.optString("canary", "Collaudo"),
             apps.keys().asSequence().associateWith { k ->
                 val a = apps.getJSONObject(k)
-                Telaio.AutoApp(a.optString("state"), a.optString("words"), a.optString("branch").takeIf { it.isNotBlank() && it != "null" })
+                Telaio.AutoApp(a.optString("state"), a.optString("words"), a.optString("branch").takeIf { it.isNotBlank() && it != "null" },
+                    a.optString("due").takeIf { it.isNotBlank() && it != "null" }?.let { time(it) } ?: 0L)
             },
             o.optString("problem").takeIf { it.isNotBlank() && it != "null" })
     }
