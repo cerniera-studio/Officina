@@ -188,7 +188,9 @@ class MainActivity : Activity() {
     }
 
     /** What the page is drawn from. A taskbar coming or going changes the configuration but none of this. */
-    private fun shapeOf(c: Configuration) = listOf(c.screenWidthDp, c.screenWidthDp > c.screenHeightDp, c.smallestScreenWidthDp >= 600,
+    private fun shapeOf(c: Configuration) = listOf(c.screenWidthDp,
+        // As wide() asks it: on the nearly square main screen a taskbar alone can tip "wider than tall"
+        c.screenWidthDp > c.screenHeightDp || c.smallestScreenWidthDp >= 600,
         c.uiMode and Configuration.UI_MODE_NIGHT_MASK, c.fontScale, c.densityDpi, c.locales)
     private var drawnFor: List<Any>? = null
 
