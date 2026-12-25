@@ -194,9 +194,9 @@ class TelaioPanel(c: Context, all: List<Telaio.Place>, first: String, columns: I
     private fun cell(p: Telaio.Place, tapped: (Telaio.Place) -> Unit) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = context.px(48)
-        setPadding(context.px(4), 0, context.px(2), 0)
-        addView(LampView(context, p.stand), LayoutParams(context.px(26), context.px(26)))
-        addView(context.text(p.title, 13.5f, if (p.stand == Telaio.Stand.WAITING) 0xFFB9B1A2.toInt() else Kit.Fixed.IVORY, 450), LayoutParams(0, -2, 1f).apply { marginStart = context.px(4) })
+        setPadding(context.px(3), 0, 0, 0)
+        addView(LampView(context, p.stand), LayoutParams(context.px(24), context.px(24)))
+        addView(context.text(p.title, 13f, if (p.stand == Telaio.Stand.WAITING) 0xFFB9B1A2.toInt() else Kit.Fixed.IVORY, 450), LayoutParams(0, -2, 1f).apply { marginStart = context.px(3) })
         contentDescription = "${p.title}: ${p.words}"
         isClickable = true
         setOnClickListener { it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); tapped(p) }

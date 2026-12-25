@@ -50,7 +50,7 @@ class Panes(private val a: Activity, val screen: Screen) {
  * files/[file] once laid out; boxes are in window coordinates, origin is where the view starts.
  */
 fun recordLayout(a: Activity, wide: Boolean, root: View, parts: Map<String, View?>, file: String = "layout.json") {
-    root.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+    val watch = object : ViewTreeObserver.OnGlobalLayoutListener {
         override fun onGlobalLayout() {
             if (root.height <= 0) return
             fun box(v: View): String { val p = IntArray(2); v.getLocationInWindow(p); return "[${p[0]}, ${p[1]}, ${p[0] + v.width}, ${p[1] + v.height}]" }
@@ -62,5 +62,12 @@ fun recordLayout(a: Activity, wide: Boolean, root: View, parts: Map<String, View
                 "\"insets\": [${inset?.left ?: 0}, ${inset?.top ?: 0}, ${inset?.right ?: 0}, ${inset?.bottom ?: 0}], \"parts\": {$boxes}}"
             runCatching { java.io.File(a.filesDir, file).writeText(json) }
         }
+    }
+    root.viewTreeObserver.addOnGlobalLayoutListener(watch)
+    // The window's observer outlives the page: left on it, every page ever drawn was kept, and Officina
+    // ran out of memory after enough turns and reopenings (found 25 Dec 2026)
+    root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) {}
+        override fun onViewDetachedFromWindow(v: View) { v.viewTreeObserver.removeOnGlobalLayoutListener(watch); v.removeOnAttachStateChangeListener(this) }
     })
 }

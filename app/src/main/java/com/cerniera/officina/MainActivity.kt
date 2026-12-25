@@ -108,8 +108,12 @@ class MainActivity : Activity() {
         giroOn = saved?.getBoolean("giro") == true
         Tagliando.schedule(this)
         hook(intent)
+        drawnFor = shapeOf(resources.configuration)
         render()
     }
+
+    /** False while Crash shows its report instead of the page: nothing below may touch the page then. */
+    private val made get() = ::content.isInitialized
 
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putBoolean("giro", giroOn && !giroDemo) }
 
@@ -124,7 +128,7 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); hook(i) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (made) hook(i) }
 
     /**
      * adb hooks for Tagliando: `--es tagliando preview` writes a demonstration morning line (for the
@@ -164,6 +168,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (!made) return
         if (System.currentTimeMillis() - loadedAt > 120_000) load() else render()
         ticker.removeCallbacks(watchLifts); ticker.postDelayed(watchLifts, LIFT_WATCH_MS)
         if (giroOn && giro == null) render()
@@ -182,7 +187,19 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); Kit.follow(this); render(turned = true) }
+    /** What the page is drawn from. A taskbar coming or going changes the configuration but none of this. */
+    private fun shapeOf(c: Configuration) = listOf(c.screenWidthDp, c.screenWidthDp > c.screenHeightDp, c.smallestScreenWidthDp >= 600,
+        c.uiMode and Configuration.UI_MODE_NIGHT_MASK, c.fontScale, c.densityDpi, c.locales)
+    private var drawnFor: List<Any>? = null
+
+    override fun onConfigurationChanged(c: Configuration) {
+        super.onConfigurationChanged(c)
+        if (!made) return
+        Kit.follow(this)
+        val now = shapeOf(c)
+        if (giroOn || now != drawnFor) render(turned = true)
+        drawnFor = now
+    }
 
     // ---- Reading the studio ------------------------------------------------------------------
 

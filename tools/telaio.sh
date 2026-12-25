@@ -28,4 +28,12 @@ for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 
   for w in "Bring all 4 up now" "Solco needs a look"; do echo "$seen" | grep -qF "$w" || bad "$1: the sheet doesn't show \"$w\""; done
 done
 adb shell settings put system user_rotation 0; adb shell wm size reset; adb shell wm density reset; sleep 3
+# After a crash, Officina opens on its report and Try again brings the page back (25 Dec 2026: it closed again instead)
+adb shell am force-stop $PKG; adb shell run-as $PKG sh -c "'echo Officina test report > files/crash.txt'"
+adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 6; adb exec-out screencap -p > shot-telaio-report.png
+glass | grep -qF "Try again" || bad "after a crash the report didn't open"
+tap_text "Try again"; sleep 8
+glass | grep -qF "Officina" || bad "Try again didn't bring the page back"
+crashed && bad "Officina crashed"
+adb shell dumpsys meminfo $PKG | grep -E "Dalvik Heap|TOTAL PSS|Views:|Activities:" | tee -a shapes.txt
 exit $fail
