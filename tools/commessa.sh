@@ -14,6 +14,16 @@ see() {  # name, then the words that must be on the glass
   for w in "$@"; do echo "$seen" | grep -qF "$w" || bad "$name: \"$w\" isn't in view"; done
 }
 
+# The sheet itself on the glass with the keyboard up, by the champagne of its own button and choices: a sheet
+# that hasn't risen leaves none (26 Dec 2026), and while the window settles there may be no list of words to read
+risen() {
+  for try in 1 2 3; do
+    n=$(adb exec-out screencap | python3 -c "import sys; d=sys.stdin.buffer.read()[16:]; print(d.count(bytes([0x9A,0x7A,0x45,0xFF])))")
+    [ "${n:-0}" -gt 3000 ] && return; sleep 2
+  done
+  bad "$1: the sheet isn't on the glass ($n)"
+}
+
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put global hide_error_dialogs 1
 for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 320 1 400 700 350" "main-portrait 1503x1568 280 0 350 1300 800" "main-landscape 1503x1568 280 1 350 1300 800"; do
@@ -36,8 +46,8 @@ for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 
   start list; adb exec-out screencap -p > "shot-commessa-list-$1.png"; see "$1, the list" "Noted 6" "In hand 1" "On your Fold 2" "Cielo"
   start seen; adb exec-out screencap -p > "shot-commessa-seen-$1.png"; see "$1, a job to answer" "Job 16" "Ready to look at" "Snooze says when"
   start noted; adb exec-out screencap -p > "shot-commessa-noted-$1.png"; see "$1, a job to start" "Job 21" "Copy"
-  start add; adb exec-out screencap -p > "shot-commessa-add-$1.png"; see "$1, a new job" "Save" "What should change?"
-  adb shell input text "clipped"; sleep 1; adb exec-out screencap -p > "shot-commessa-typing-$1.png"; see "$1, the words typed" "clipped"
+  start add; adb exec-out screencap -p > "shot-commessa-add-$1.png"; risen "$1, a new job"
+  adb shell input text "clipped"; sleep 1; adb exec-out screencap -p > "shot-commessa-typing-$1.png"; see "$1, the words typed" "clipped" "Save"
 done
 adb shell settings put system user_rotation 0; adb shell wm size 823x1920; adb shell wm density 320; sleep 3
 start seen; see "the answers" "Seen, it's right" "Not right"

@@ -1400,8 +1400,13 @@ class MainActivity : Activity() {
     private fun seatWords(s: Sheet, f: android.widget.EditText) {
         val head = ((s.body.parent as? View)?.parent as? LinearLayout)?.getChildAt(1) as? LinearLayout
         val name = head?.getChildAt(0)
+        var was: Boolean? = null
         fun put() {
             val short = resources.configuration.screenHeightDp < 480
+            // Only when it is a different kind of room: the keyboard and the taskbar change the window's
+            // height too, and moving the words then takes the keyboard away, which changes it again
+            if (short == was) return
+            was = short
             if (head == null || name == null) { if (f.parent == null) s.body.addView(f, 0); return }
             val typing = f.hasFocus()
             (f.parent as? android.view.ViewGroup)?.removeView(f)
