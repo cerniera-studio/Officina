@@ -19,13 +19,13 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 - **Postille** (added 2026-12-25; reviewed 2026-12-25; for Dorso): an article's links come back as faint numbered notes in the outer margin; tap one to see where it goes, then shelve it in Dorso, open it or copy it; today every link's address is dropped when an article is saved
 - **Insegna** (added 2026-12-25; reviewed 2026-12-25; for Indagine): give Indagine a client's website once and it reads it as evidence the business is real: when the domain was registered, how long the site has been on the web, and whether its footer shows this company's number or another's; comes after Fascicolo's third stage, which holds the Legitimacy evidence
 - **Scrigno** (added 2026-12-25; reviewed 2026-12-25; for Indagine): a strongbox, a casket kept out of sight: every director, controller and person reached at the top of the chain, and the company itself, matched on the phone against ICIJ's Offshore Leaks database (Panama, Paradise, Pandora, Bahamas and Offshore Leaks), with each possible link to decide and the offshore web drawn beside the UK one; already written on Indagine's branch `scrigno` (PR #22, not merged) and never built or run on a phone, as GitHub's billing block stops Indagine's builds; before merging, run the build and read ICIJ's real file, and check how its share-alike licence applies to a paid client report
-- **Allerta** (added 2026-12-26; for Cielo): when a Met Office weather warning covers the place Cielo is showing, it leads the glance in its warning colour; the same line reaches Fold Widgets' weather widget, Momento and Sveglia's morning line
 - **Giorno rosso** (added 2026-12-26; for Sveglia): the evening before a bank holiday, Sveglia offers once to switch off or move that morning's weekday alarm, using Deroga; it never changes an alarm on its own
 
 ## Left the basket
 
 How each idea left, newest first. Read by the Bottega sync (and by the Daily App Ideas task, which doesn't offer a dropped idea again).
 
+- **Allerta** (into development 2026-12-26; in Cielo): when a Met Office weather warning covers the place Cielo is showing, it leads the glance in its warning colour; the same line reaches Fold Widgets' weather widget, Momento and Sveglia's morning line
 - **Deroga** (into development 2026-12-24; in Sveglia; built 2026-12-24): a one-off exemption from a rule: roll the next alarm for tomorrow alone, earlier, later or not at all; the repeating alarm never changes, and the ordinary time returns by itself the day after
 - **Faro** (dropped 2026-12-18): a lamp on each partner's phone, lit by a gesture: one flash "thinking of you", two "thank you", steady "home safe"
 - **Cucitura** (into development 2026-12-18; in Fold Taskbar; built 2026-12-19): volume and video scrubbing by fingertip along the crease, with a haptic detent at each step
