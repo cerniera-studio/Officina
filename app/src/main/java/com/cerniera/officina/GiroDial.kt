@@ -33,6 +33,7 @@ class GiroDial(c: Context, private val ring: Boolean) : View(c) {
     private var now = 0
     private var bloom = 0f
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lens = LampPainter()
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val figure = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Kit.display(c); textAlign = Paint.Align.CENTER; color = Kit.Fixed.IVORY }
@@ -128,28 +129,8 @@ class GiroDial(c: Context, private val ring: Boolean) : View(c) {
         c.drawText("OF ${Giro.LAP}", cx + small.textSize * 0.1f, cy + well * 0.55f, small)
     }
 
-    private fun lamp(c: Canvas, x: Float, y: Float, r: Float, colour: Int?, newest: Boolean) {
-        // The halo on the metal round it, wider for a moment as it lights
-        if (colour != null) {
-            val spread = r * (2.3f + if (newest) bloom * 2.2f else 0f)
-            glow.maskFilter = null
-            glow.shader = RadialGradient(x, y, spread, withAlpha(colour, 0.5f), withAlpha(colour, 0f), Shader.TileMode.CLAMP)
-            glow.color = Color.BLACK
-            c.drawCircle(x, y, spread, glow)
-        }
-        // Its brass seat
-        metal(LinearGradient(x - r, y - r * 1.4f, x + r, y + r * 1.4f, 0xFFF7E6C2.toInt(), 0xFF5F4D30.toInt(), Shader.TileMode.CLAMP))
-        c.drawCircle(x, y, r * 1.34f, paint)
-        solid(0xFF0B0908.toInt())
-        c.drawCircle(x, y, r * 1.14f, paint)
-        // The lens
-        metal(if (colour != null) RadialGradient(x, y - r * 0.12f, r * 1.05f, intArrayOf(blend(colour, Color.WHITE, 0.82f), colour, blend(colour, Color.BLACK, 0.45f)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-            else RadialGradient(x, y + r * 0.4f, r * 1.2f, 0xFF39332A.toInt(), 0xFF171410.toInt(), Shader.TileMode.CLAMP))
-        c.drawCircle(x, y, r, paint)
-        // The window's reflection in the glass
-        solid(if (colour != null) 0x99FFFFFF.toInt() else 0x33F6E4BF)
-        c.drawOval(x - r * 0.48f, y - r * 0.72f, x + r * 0.2f, y - r * 0.36f, paint)
-    }
+    private fun lamp(c: Canvas, x: Float, y: Float, r: Float, colour: Int?, newest: Boolean) =
+        lens.draw(c, x, y, r, colour, if (newest) bloom * 2.2f else 0f)
 }
 
 /** The phone as it should be held, drawn small: its outline, its crease, and for half-folded the bend. */

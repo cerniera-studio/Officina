@@ -2,7 +2,6 @@ package com.cerniera.officina
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,12 +26,6 @@ class TelaioTest {
     @Test fun pullRequestTitleSkipsCoAuthor() =
         assertEquals("Pull request (#9)", Telaio.words("Merge pull request #9 from x/y\n\nCo-Authored-By: Someone"))
 
-    @Test fun currentSaysNothingOnTheRack() {
-        assertNull(Telaio.rackLine(Telaio.Weave("f442862e5fe6d2c8461c67c8bda7e005430046df")))
-        assertNull(Telaio.rackLine(Telaio.Weave(null)))
-        assertEquals("Kit 37 behind main", Telaio.rackLine(Telaio.Weave("78e2b33eea", behind = 37)))
-    }
-
     @Test fun oneTapOnlyWhenNothingIsLost() {
         assertTrue(Telaio.Weave("78e2b33", behind = 37).canBringUp)
         // Pinned to a Kit branch commit: moving to main would drop it
@@ -41,12 +34,6 @@ class TelaioTest {
         assertFalse(Telaio.Weave("f442862").canBringUp)
         assertFalse(Telaio.Weave(null).canBringUp)
     }
-
-    @Test fun summaryFurthestBehindFirst() = assertEquals(
-        "On Kit main: Cielo\nBehind: Solco 37, Fold Motion 33, Dorso 1\nNot on the Kit: Nastro",
-        Telaio.summary(listOf("Dorso" to Telaio.Weave("23d4d59", behind = 1), "Cielo" to Telaio.Weave("f442862"),
-            "Solco" to Telaio.Weave("78e2b33", behind = 37), "Nastro" to Telaio.Weave(null),
-            "Fold Motion" to Telaio.Weave("98a1df4", behind = 33), "Abaco" to null)))
 
     @Test fun mergeOnlyWhenEveryRunIsGreen() {
         val build = Triple("Build APK", "completed", "success")
@@ -73,9 +60,7 @@ class TelaioTest {
         val w = Telaio.Weave("f442862", behind = 2, quiet = Telaio.quiet(listOf("CLAUDE.md")))
         assertTrue(w.current)
         assertFalse(w.canBringUp)
-        assertNull(Telaio.rackLine(w))
         assertTrue(Telaio.state(w).contains("nothing apps build"))
-        assertEquals("On Kit main: Cielo", Telaio.summary(listOf("Cielo" to w)))
     }
 
     @Test fun codeChangeStillBehind() {
@@ -85,26 +70,61 @@ class TelaioTest {
     }
 
     private val noon = java.time.ZonedDateTime.of(2026, 12, 12, 12, 0, 0, 0, java.time.ZoneId.of("Europe/London")).toInstant().toEpochMilli()
-    private fun auto(stage: String, apps: Map<String, Telaio.AutoApp> = emptyMap(), releaseAt: Long = 0L, checked: Long = noon) =
-        Telaio.Auto(stage, "fb2e52a" + "0".repeat(33), checked, "Collaudo", 0L, releaseAt, apps, null)
+    private val london = java.time.ZoneId.of("Europe/London")
+    private val main = "836d0a9" + "0".repeat(33)
+    private val old = "b154648" + "0".repeat(33)
+    private val hour = 3600_000L
+    private fun auto(stage: String, vararg apps: Pair<String, Telaio.AutoApp>) = Telaio.Auto(stage, main, noon, "Collaudo", mapOf(*apps), null)
+    private fun app(state: String, due: Long = 0L) = Telaio.AutoApp(state, "", null, due)
+    private val behind = Telaio.Weave(old, behind = 18)
+    private fun lift(kit: String = main, outcome: String? = null, failed: Boolean = false) = Telaio.Lift("Solco", "b", "c", kit, noon, outcome, failed)
+    private fun place(repo: String, w: Telaio.Weave?, l: Telaio.Lift? = null, a: Telaio.Auto? = null) = Telaio.place(repo, repo, w, l, a, noon, london)
 
-    @Test fun autoLines() {
-        val t = { r: String -> r }
-        val london = java.time.ZoneId.of("Europe/London")
-        assertEquals("18:20 tomorrow", Telaio.clock(noon + 30 * 3600_000L + 20 * 60_000L, noon, london))
-        assertEquals("Automatic: Collaudo is having fb2e52a first", Telaio.autoLine(auto("testing"), false, noon, t))
-        assertTrue(Telaio.autoLine(auto("waiting", releaseAt = noon + 3600_000L), false, noon, t).endsWith("or tap Release"))
-        assertEquals("Automatic: held, because Collaudo's bring-up went red", Telaio.autoLine(auto("held"), false, noon, t))
-        assertEquals("Automatic: every app follows Kit main", Telaio.autoLine(auto("released"), false, noon, t))
-        assertEquals("Automatic: bringing the rest up to fb2e52a",
-            Telaio.autoLine(auto("released", mapOf("Solco" to Telaio.AutoApp("lifting", "Checks running", "telaio-kit-fb2e52a"))), false, noon, t))
-        assertTrue(Telaio.autoLine(auto("released"), true, noon, t).startsWith("Automatic bring-ups paused"))
-        assertTrue(Telaio.autoLine(auto("released", checked = noon - 2 * 3600_000L), false, noon, t).contains("last checked"))
+    @Test fun clockWords() = assertEquals("18:20 tomorrow", Telaio.clock(noon + 30 * hour + 20 * 60_000L, noon, london))
+
+    @Test fun oldFailuresAreNotWarnings() {
+        // 25 Dec 2026: Cielo already had the newest Kit and still carried an amber line about an older one
+        assertTrue(Telaio.outdated(lift(old, "A run failed", true), Telaio.Weave(main), main))
+        // Collaudo had taken newer ones since
+        assertTrue(Telaio.outdated(lift(old, "A run failed", true), behind.copy(pin = "e141fdb"), main))
+        // A failure on the Kit that is still wanted stands, and so does work under way
+        assertFalse(Telaio.outdated(lift(main, "A run failed", true), behind, main))
+        assertFalse(Telaio.outdated(lift(old), behind, main))
     }
 
-    @Test fun amberApps() {
-        val a = auto("released", mapOf("Solco" to Telaio.AutoApp("red", "A run failed", "b"), "Cielo" to Telaio.AutoApp("current", "On Kit main", null)))
-        assertEquals(setOf("Solco"), a.amber.keys)
-        assertEquals("red", a.app("solco")?.state)
+    @Test fun oneAnswerEach() {
+        // Tapped on the phone while the workflow still says waiting: it is moving, and only that
+        assertEquals(Telaio.Stand.MOVING, place("Solco", behind, lift(), auto("testing", "Solco" to app("waiting"))).stand)
+        // Failed on the phone, then tried again by the workflow
+        assertEquals(Telaio.Stand.MOVING, place("Solco", behind, lift(outcome = "A run failed", failed = true), auto("released", "Solco" to app("lifting"))).stand)
+        assertEquals(Telaio.Stand.STUCK, place("Solco", behind, lift(outcome = "A run failed", failed = true), auto("released", "Solco" to app("waiting"))).stand)
+        assertEquals(Telaio.Stand.STUCK, place("Solco", behind, null, auto("released", "Solco" to app("red"))).stand)
+        // Whatever the workflow last wrote, an app on the newest Kit is up to date
+        assertEquals(Telaio.Stand.OK, place("Solco", Telaio.Weave(main), null, auto("testing", "Solco" to app("red"))).stand)
+        assertEquals(Telaio.Stand.OFF, place("Nastro", Telaio.Weave(null)).stand)
+        assertEquals(Telaio.Stand.UNREAD, place("Solco", null).stand)
+        assertEquals(Telaio.Stand.STUCK, place("Solco", Telaio.Weave(old, ahead = 1)).stand)
+    }
+
+    @Test fun theQueueSaysWhen() {
+        assertEquals("Due from 14:00", place("Solco", behind, null, auto("waiting", "Solco" to app("waiting", noon + 2 * hour))).words)
+        assertEquals("Due now", place("Solco", behind, null, auto("waiting", "Solco" to app("waiting", noon - hour))).words)
+        assertTrue(place("Solco", behind, null, auto("testing", "Solco" to app("waiting"))).words.contains("Collaudo"))
+        assertTrue(place("Solco", behind, null, auto("held", "Solco" to app("waiting", noon + hour))).words.contains("looked at"))
+    }
+
+    @Test fun headlines() {
+        fun p(t: String, s: Telaio.Stand, due: Long = 0L) = Telaio.Place(t, t, s, "", due)
+        fun head(vararg l: Telaio.Place, paused: Boolean = false, problem: String? = null) = Telaio.headline(l.toList(), paused, problem, noon, london)
+        val ok = p("Cielo", Telaio.Stand.OK); val moving = p("Solco", Telaio.Stand.MOVING); val queued = p("Dorso", Telaio.Stand.WAITING, noon + 2 * hour)
+        assertEquals("Every app is up to date", head(ok).first)
+        assertEquals("Updating Solco" to "Nothing for you to do. 1 in the queue, the next due from 14:00.", head(ok, moving, queued))
+        assertEquals("Dorso is in the queue" to "Nothing for you to do. The next is due from 14:00.", head(ok, queued))
+        assertEquals("Nodo needs a look", head(ok, moving, p("Nodo", Telaio.Stand.STUCK)).first)
+        assertEquals("Updates are paused", head(moving, paused = true).first)
+        assertEquals("The secret isn't set", head(ok, problem = "The secret isn't set").second)
+        assertEquals("Reading the Kit", head(p("Cielo", Telaio.Stand.UNREAD)).first)
+        assertEquals(Telaio.Stand.MOVING, Telaio.together(listOf(ok, moving, queued)))
+        assertEquals(Telaio.Stand.OK, Telaio.together(listOf(ok)))
     }
 }

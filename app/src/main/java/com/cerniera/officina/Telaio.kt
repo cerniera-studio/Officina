@@ -12,7 +12,7 @@ import android.content.Context
  * A red run leaves it on the branch, said in amber, and nothing reaches main.
  *
  * Automatic (12 Dec 2026): the Kit's own Telaio workflow now brings every app up by itself, Collaudo
- * first and the rest a day later (or on Release here). Officina reads where it stands from telaio.json
+ * first and each other app a day after Collaudo first had something it lacks (or on Release here). Officina reads where it stands from telaio.json
  * on the Kit's telaio-state branch, and can Release or Pause it. A Kit change that touches nothing apps
  * build (outside kit/kit, or Markdown) counts as current: it would rebuild every app for nothing.
  *
@@ -87,14 +87,6 @@ object Telaio {
         return subject
     }
 
-    /** The line on the rack under an app, or null when there is nothing to say (current, or no Kit). */
-    fun rackLine(w: Weave?): String? = when {
-        w == null || !w.onKit || w.current -> null
-        w.unknown -> "Kit pin ${w.short} not found on the Kit"
-        w.ahead > 0 -> "Kit on a branch commit, ${w.behind} behind Kit main"
-        else -> "Kit ${w.behind} behind main"
-    }
-
     /** The app's Kit, in a sentence, for its bench and the Telaio sheet. */
     fun state(w: Weave?): String = when {
         w == null -> "Not read yet"
@@ -107,22 +99,6 @@ object Telaio {
     }
 
     private fun commits(n: Int) = if (n == 1) "1 commit" else "$n commits"
-
-    /** "Kit main: Cielo, Fold Widgets · Behind: Solco 37, Fold Motion 33 · Not on the Kit: Nastro" */
-    fun summary(apps: List<Pair<String, Weave?>>): String {
-        val read = apps.filter { it.second != null }
-        if (read.isEmpty()) return "Not read yet"
-        val current = read.filter { it.second!!.current }.map { it.first }
-        val behind = read.filter { it.second!!.onKit && !it.second!!.current }
-            .sortedByDescending { it.second!!.behind }
-            .map { (n, w) -> if (w!!.unknown) "$n ?" else "$n ${w.behind}" }
-        val off = read.filter { !it.second!!.onKit }.map { it.first }
-        return listOfNotNull(
-            current.takeIf { it.isNotEmpty() }?.let { "On Kit main: " + it.joinToString(", ") },
-            behind.takeIf { it.isNotEmpty() }?.let { "Behind: " + it.joinToString(", ") },
-            off.takeIf { it.isNotEmpty() }?.let { "Not on the Kit: " + it.joinToString(", ") },
-        ).joinToString("\n")
-    }
 
     /** The branch a bring-up uses: one per Kit main commit, so a second tap finds the first. */
     fun branch(kitMain: String) = PREFIX + kitMain.take(7)
@@ -150,37 +126,87 @@ object Telaio {
 
     // ---- Automatic (12 Dec 2026) ------------------------------------------------------------------
 
-    /** One app as the Telaio workflow last left it: current, lifting, landing, landed, red, conflict, waiting, kitbranch, unknown, error. */
-    data class AutoApp(val state: String, val words: String, val branch: String?)
+    /** One app as the Telaio workflow last left it: current, lifting, landing, landed, red, conflict, waiting, kitbranch, unknown, error. [due]: when its day in the queue is up (0: not queued). */
+    data class AutoApp(val state: String, val words: String, val branch: String?, val due: Long = 0L)
 
     /** telaio.json: the workflow's last word. Times in epoch ms (0 when unknown). */
     data class Auto(val stage: String, val kit: String?, val checked: Long, val canary: String,
-                    val canarySince: Long, val releaseAt: Long, val apps: Map<String, AutoApp>, val problem: String?) {
+                    val apps: Map<String, AutoApp>, val problem: String?) {
         fun app(repo: String) = apps.entries.firstOrNull { it.key.equals(repo, true) }?.value
-        /** Still being worked on: a branch being checked, or apps waiting their turn. */
-        val busy get() = apps.values.any { it.state in setOf("lifting", "landing", "waiting") }
-        val amber get() = apps.filterValues { it.state in setOf("red", "conflict", "error") }
     }
 
+    // ---- Where each app stands, for the eye (25 Dec 2026) ------------------------------------------
+
+    /** One answer per app, as a lamp: green, amber, unlit, rosso; no lamp for an app off the Kit. */
+    enum class Stand(val heading: String) {
+        STUCK("Needs a look"), MOVING("Updating now"), WAITING("In the queue"), OK("Up to date"), UNREAD("Not read yet"), OFF("Not on the Kit")
+    }
+
+    data class Place(val repo: String, val title: String, val stand: Stand, val words: String, val due: Long = 0L)
+
     /**
-     * The Telaio row's first line, in a sentence. [paused]: the workflow is disabled. [stale]: its last
-     * word is over an hour old while it should be running every 15 minutes.
+     * A finished bring-up that no longer says anything: the app has the Kit it brought (or is current), or
+     * Kit main has moved on and a newer one takes its place. A failure on an old Kit is not a warning.
      */
-    fun autoLine(a: Auto?, paused: Boolean, now: Long, titleOf: (String) -> String): String {
-        if (paused) return "Automatic bring-ups paused. Nothing moves until you resume."
-        if (a == null) return "Automatic bring-ups haven't reported yet"
-        a.problem?.let { return it }
-        val c = titleOf(a.canary)
-        val kit = a.kit?.take(7) ?: "Kit main"
-        val line = when (a.stage) {
-            "testing" -> "Automatic: $c is having $kit first"
-            "waiting" -> "Automatic: $kit is on $c. The rest follow " + (if (a.releaseAt > 0) "at " + clock(a.releaseAt, now) else "a day after") + ", or tap Release"
-            "held" -> "Automatic: held, because $c's bring-up went red"
-            "released" -> if (a.busy) "Automatic: bringing the rest up to $kit" else "Automatic: every app follows Kit main"
-            else -> "Automatic: every app follows Kit main"
+    fun outdated(l: Lift, w: Weave?, kitMain: String?): Boolean =
+        l.outcome != null && (w?.current == true || w?.pin == l.kit || (kitMain != null && l.kit != kitMain))
+
+    /**
+     * Where one app stands, once: what the phone started, what the workflow is doing and what its pin says
+     * can each say something different, and the page used to print all three.
+     * [l] is the phone's own bring-up, already cleared of outdated ones.
+     */
+    fun place(repo: String, title: String, w: Weave?, l: Lift?, auto: Auto?, now: Long,
+              zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Place {
+        val a = auto?.app(repo)
+        val first = repo.equals(auto?.canary ?: "Collaudo", true)
+        fun at(s: Stand, words: String, due: Long = 0L) = Place(repo, title, s, words, due)
+        return when {
+            w == null -> at(Stand.UNREAD, "Not read yet")
+            !w.onKit -> at(Stand.OFF, "Has its own parts, so Kit changes don't touch it")
+            w.current -> at(Stand.OK, "Has the newest Kit")
+            w.unknown || w.ahead > 0 -> at(Stand.STUCK, "On a Kit version of its own, so it can't be updated by itself")
+            l != null && l.outcome == null -> at(Stand.MOVING, "Being updated: its tests are running")
+            a?.state == "lifting" -> at(Stand.MOVING, if (first) "Trying the new Kit first: its tests are running" else "Being updated: its tests are running")
+            a?.state == "landing" || (a?.state == "landed" && l?.failed != true) -> at(Stand.MOVING, "Passed its tests: joining main")
+            a?.state == "conflict" -> at(Stand.STUCK, "Passed its tests, but the app changed meanwhile. The update is held; the app is unchanged.")
+            a?.state == "error" -> at(Stand.STUCK, "GitHub wouldn't make the change. The app is unchanged.")
+            a?.state == "red" || l?.failed == true -> at(Stand.STUCK, "Its tests failed on the new Kit. The update is held; the app is unchanged.")
+            first -> at(Stand.WAITING, "Tries the new Kit next")
+            auto?.stage == "held" -> at(Stand.WAITING, "Waits until Collaudo has been looked at")
+            (a?.due ?: 0L) > now -> at(Stand.WAITING, "Due from " + clock(a!!.due, now, zone), a.due)
+            (a?.due ?: 0L) > 0L -> at(Stand.WAITING, "Due now", a!!.due)
+            else -> at(Stand.WAITING, "Waits for Collaudo to try the new Kit")
         }
-        val stale = a.checked > 0 && now - a.checked > 3600_000L
-        return line + if (stale) " (last checked " + clock(a.checked, now) + ")" else ""
+    }
+
+    /** The one lamp for several apps: what most needs saying. */
+    fun together(places: List<Place>): Stand =
+        listOf(Stand.STUCK, Stand.MOVING, Stand.WAITING, Stand.OK).firstOrNull { s -> places.any { it.stand == s } } ?: Stand.UNREAD
+
+    /** The answer in a few words, then whether anything is asked of him. */
+    fun headline(places: List<Place>, paused: Boolean, problem: String?, now: Long,
+                 zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Pair<String, String> {
+        val stuck = places.filter { it.stand == Stand.STUCK }
+        val moving = places.filter { it.stand == Stand.MOVING }
+        val queue = places.filter { it.stand == Stand.WAITING }
+        val next = queue.filter { it.due > 0L }.minOfOrNull { it.due }
+        val line = when {
+            queue.isEmpty() -> ""
+            next == null -> " ${queue.size} waiting for Collaudo."
+            next <= now -> " ${queue.size} in the queue, the next due now."
+            else -> " ${queue.size} in the queue, the next due from ${clock(next, now, zone)}."
+        }
+        return when {
+            problem != null -> "Updates can't run" to problem
+            paused -> "Updates are paused" to "Nothing moves until you resume."
+            places.none { it.stand != Stand.UNREAD } -> "Reading the Kit" to "Where each app stands will show here."
+            stuck.isNotEmpty() -> (if (stuck.size == 1) "${stuck[0].title} needs a look" else "${stuck.size} apps need a look") to "Its update is held and the app is unchanged.".let { if (stuck.size == 1) it else "Their updates are held and the apps are unchanged." } + line
+            moving.isNotEmpty() -> (if (moving.size <= 2) "Updating " + moving.joinToString(" and ") { it.title } else "Updating ${moving.size} apps") to "Nothing for you to do.$line"
+            queue.isNotEmpty() -> (if (queue.size == 1) "${queue[0].title} is in the queue" else "${queue.size} apps in the queue") to
+                "Nothing for you to do." + (when { next == null -> " They wait for Collaudo to try the new Kit."; next <= now -> " The next is due now."; else -> " The next is due from ${clock(next, now, zone)}." })
+            else -> "Every app is up to date" to "All on the newest Kit."
+        }
     }
 
     /** "18:20" today, "18:20 tomorrow", or "18:20 on Mon 14 Dec". */
