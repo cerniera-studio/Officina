@@ -18,6 +18,8 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 ## Open
 
+- **Job 1** (for Fold Motion; feature; noted 2026-12-26): Chiavistello, the latch. When you open the phone onto the lock screen, the opening plays there too, as brief as ever and without touching the lock, over the clock through Accessibility access
+
 ## Closed
 
 Newest first.
