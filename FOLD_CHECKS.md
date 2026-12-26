@@ -9,10 +9,10 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 
 ## Telaio's lamps
 
-- [ ] The words above the lamps say whether there is anything for you to do, and match the lamps
-- [ ] An app being updated has an amber lamp that breathes; it turns green once its update is on main
-- [ ] Bring all up now turns the queued lamps amber within a few minutes
-- [ ] Tapping an app's lamp opens its bench, on the cover and on the main screen
+- [x] The words above the lamps say whether there is anything for you to do, and match the lamps
+- [x] An app being updated has an amber lamp that breathes; it turns green once its update is on main
+- [x] Bring all up now turns the queued lamps amber within a few minutes
+- [x] Tapping an app's lamp opens its bench, on the cover and on the main screen
 
 ## Avaria
 
@@ -35,8 +35,8 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [x] The Workshop's first row says how many are to see, and opens the round
 - [x] Open goes to the app; coming back, the same check is waiting with Seen, Not right and Later
 - [x] Turning the phone changes the check to one that can be seen that way, and the count doesn't move
-- [ ] While the hinge moves only the app's name is left; the check settles in once it is still <!-- giro: main -->
-- [ ] Half-folded on its side: the check above the crease, the lap and the answers below <!-- giro: half-folded -->
+- [x] While the hinge moves only the app's name is left; the check settles in once it is still <!-- giro: main -->
+- [x] Half-folded on its side: the check above the crease, the lap and the answers below <!-- giro: half-folded -->
 - [x] Not right: the keyboard leaves the words and Keep in view, and the note is in the report
 - [x] Copy the report pastes into Claude as one message, faults first
 - [x] Opened on the charger, the charging checks come first <!-- giro: charging -->
@@ -68,7 +68,7 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 
 - [x] Ticks survive closing the app
 - [x] Share the report gives readable plain words
-- [ ] With a token, Save ticks to GitHub writes the ticks into the repo's FOLD_CHECKS.md
+- [x] With a token, Save ticks to GitHub writes the ticks into the repo's FOLD_CHECKS.md
 
 ## Collaudo
 
@@ -79,4 +79,4 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 ## Shapes
 
 - [x] Cover upright: the rack, a bench in a sheet
-- [ ] Cover turned and main screen: rack and bench side by side, each scrolling
+- [x] Cover turned and main screen: rack and bench side by side, each scrolling
