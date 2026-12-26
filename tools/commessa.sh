@@ -10,7 +10,7 @@ glass() { adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.
 start() { adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity --es commessa "$1" >/dev/null; sleep 9; }
 see() {  # name, then the words that must be on the glass
   local name=$1 seen; shift
-  for try in 1 2 3; do seen="$(glass)"; echo "$seen" | grep -qF "$1" && break; sleep 2; done
+  for try in 1 2 3 4; do seen="$(glass)"; local all=1; for w in "$@"; do echo "$seen" | grep -qF "$w" || all=0; done; [ $all = 1 ] && break; sleep 2; done
   for w in "$@"; do echo "$seen" | grep -qF "$w" || bad "$name: \"$w\" isn't in view"; done
 }
 
@@ -21,14 +21,14 @@ for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 
   for night in no yes; do
     adb shell cmd uimode night $night; start preview
     seen=""
-    for i in 1 2 3 4 5 6 7 8 9; do
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
       seen="$(glass)"
       # The key along the foot is in view, so the board above it is on the glass
-      echo "$seen" | grep -qF 'text="Sent back"' && break
+      echo "$seen" | grep -qF 'text="Ready to look at"' && break
       adb shell input swipe "$5" "$6" "$5" "$7" 700; sleep 2
     done
     adb exec-out screencap -p > "shot-commessa-$1$([ $night = yes ] && echo -night).png"
-    for w in "Noted: 6 jobs. Job 17, Nastro" "In hand: 1 job. Job 19, Abaco" "On your Fold: 2 jobs. Job 16, Sveglia" "Sent back"; do
+    for w in "Noted: 6 jobs. Job 17, Nastro" "In hand: 1 job. Job 19, Abaco" "On your Fold: 2 jobs. Job 16, Sveglia, ready to look at" "Sent back"; do
       echo "$seen" | grep -qF "$w" || bad "$1, night $night: \"$w\" never came into view"
     done
   done
@@ -36,7 +36,8 @@ for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 
   start list; adb exec-out screencap -p > "shot-commessa-list-$1.png"; see "$1, the list" "Noted 6" "In hand 1" "On your Fold 2" "Cielo"
   start seen; adb exec-out screencap -p > "shot-commessa-seen-$1.png"; see "$1, a job to answer" "Job 16" "Ready to look at" "Snooze says when"
   start noted; adb exec-out screencap -p > "shot-commessa-noted-$1.png"; see "$1, a job to start" "Job 21" "Copy"
-  start add; adb exec-out screencap -p > "shot-commessa-add-$1.png"; see "$1, a new job" "A new job" "Save" "What should change?"
+  start add; adb exec-out screencap -p > "shot-commessa-add-$1.png"; see "$1, a new job" "Save" "What should change?"
+  adb shell input text "clipped"; sleep 1; adb exec-out screencap -p > "shot-commessa-typing-$1.png"; see "$1, the words typed" "clipped"
 done
 adb shell settings put system user_rotation 0; adb shell wm size 823x1920; adb shell wm density 320; sleep 3
 start seen; see "the answers" "Seen, it's right" "Not right"
@@ -44,8 +45,10 @@ tap_text "Not right"; sleep 3; adb exec-out screencap -p > shot-commessa-notrigh
 start noted; tap_text "Copy"; sleep 2; see "the message" "Copied. Now paste it"
 start add; adb shell input text "clipped"; sleep 1; see "the words" "clipped"
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 3
-start empty; for i in 1 2 3 4 5 6; do glass | grep -qF "Nothing on the list" && break; adb shell input swipe 400 1500 400 900 700; sleep 2; done
+start empty; for i in 1 2 3 4 5 6; do glass | grep -qF 'text="Ready to look at"' && break; adb shell input swipe 400 1500 400 900 700; sleep 2; done
 see "the empty board" "Nothing on the list" "Noted: no jobs"; adb exec-out screencap -p > shot-commessa-empty.png
+# Held icon, on a phone that has read nothing yet
+adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity --es job new >/dev/null; sleep 6; see "the icon's shortcut" "A new job" "What should change?"; adb exec-out screencap -p > shot-commessa-shortcut.png
 crashed && bad "Officina crashed"
 adb shell settings put system user_rotation 0; adb shell wm size reset; adb shell wm density reset; sleep 3
 exit $fail

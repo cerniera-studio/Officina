@@ -15,7 +15,7 @@ for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 
   for night in no yes; do
     adb shell cmd uimode night $night; start preview
     seen=""
-    for i in 1 2 3 4 5 6 7 8; do
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
       seen="$seen$(glass)"
       echo "$seen" | grep -qF "Needs a look" && break
       adb shell input swipe "$5" "$6" "$5" "$7" 600; sleep 2

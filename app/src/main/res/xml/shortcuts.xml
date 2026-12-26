@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hold Officina's icon: a tweak noted the moment it is seen (Commessa, 26 Dec 2026) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="job"
+        android:enabled="true"
+        android:icon="@drawable/ic_job"
+        android:shortcutShortLabel="@string/add_job"
+        android:shortcutLongLabel="@string/add_job">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.cerniera.officina"
+            android:targetClass="com.cerniera.officina.MainActivity">
+            <extra android:name="job" android:value="new" />
+        </intent>
+    </shortcut>
+</shortcuts>

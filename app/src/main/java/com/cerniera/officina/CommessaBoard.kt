@@ -22,6 +22,9 @@ import com.cerniera.kit.pressable
 import com.cerniera.kit.px
 import com.cerniera.kit.text
 
+/** The lamp on a card whose build is on the phone. */
+private const val READY = 0xFF3FD37C.toInt()
+
 /** The papers a job card is cut from: ivory for a tweak, champagne for a feature. A card sent back has its corner in rosso. */
 private object Paper {
     fun of(k: JobKind) = if (k == JobKind.TWEAK) 0xFFF3ECDC.toInt() to 0xFFD9CFBA.toInt() else 0xFFE6C78F.toInt() to 0xFFC29F63.toInt()
@@ -67,20 +70,25 @@ class CommessaBoard(c: Context, jobs: List<JobAt>, moved: Set<Int>, tapped: (Job
         }, LayoutParams(-1, -2))
         addView(View(c).apply { setBackgroundColor(0x1FF6E4BF) }, LayoutParams(-1, c.px(1)).apply { setMargins(c.px(6), c.px(8), c.px(6), c.px(8)) })
         // What the papers mean
-        addView(LinearLayout(c).apply {
+        listOf(Triple(JobKind.TWEAK, false, "Tweak"), Triple(JobKind.FEATURE, false, "Feature"), Triple(JobKind.TWEAK, true, "Sent back"), Triple(null, false, "Ready to look at")).chunked(2).forEach { pair -> addView(LinearLayout(c).apply {
+            setPadding(0, c.px(3), 0, c.px(3))
             gravity = Gravity.CENTER_VERTICAL
-            listOf(Triple(JobKind.TWEAK, false, "Tweak"), Triple(JobKind.FEATURE, false, "Feature"), Triple(JobKind.TWEAK, true, "Sent back")).forEach { (k, back, words) ->
+            pair.forEach { (k, back, words) ->
                 addView(LinearLayout(c).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(c.px(6), 0, 0, 0)
                     addView(object : View(c) {
                         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-                        override fun onDraw(c: Canvas) = Paper.head(c, p, RectF(0f, 0f, width.toFloat(), height.toFloat()), k, back, context.px(2).toFloat())
+                        private val lens = LampPainter()
+                        override fun onDraw(c: Canvas) {
+                            if (k == null) lens.draw(c, width / 2f, height / 2f, context.px(4).toFloat(), READY, 0f, 0.3f)
+                            else Paper.head(c, p, RectF(0f, 0f, width.toFloat(), height.toFloat()), k, back, context.px(2).toFloat())
+                        }
                     }, LayoutParams(c.px(18), c.px(12)))
                     addView(c.text(words, 12.5f, 0xFFB9B1A2.toInt()), LayoutParams(0, -2, 1f).apply { marginStart = c.px(7) })
                 }, LayoutParams(0, -2, 1f))
             }
-        }, LayoutParams(-1, -2))
+        }, LayoutParams(-1, -2)) }
     }
 }
 
@@ -95,6 +103,7 @@ class JobColumn(c: Context, private val stage: JobStage, private val jobs: List<
     private val app = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Kit.sans(c, 450); textSize = sp(12.5f); color = Paper.INK }
     private val more = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Kit.sans(c, 500); textSize = sp(12.5f); color = 0xFFB9B1A2.toInt() }
 
+    private val lens = LampPainter()
     private val head = maxOf(c.px(23).toFloat(), print.textSize * 1.55f)
     private val pitch = head + c.px(13)
     private val top = name.textSize * 1.3f + count.textSize * 1.25f + c.px(6)
@@ -105,7 +114,7 @@ class JobColumn(c: Context, private val stage: JobStage, private val jobs: List<
 
     init {
         contentDescription = "${stage.title}: " + when (jobs.size) { 0 -> "no jobs"; 1 -> "1 job"; else -> "${jobs.size} jobs" } +
-            if (jobs.isEmpty()) "" else ". " + jobs.take(SLOTS).joinToString(", ") { "Job ${it.job.number}, ${it.job.app}" }
+            if (jobs.isEmpty()) "" else ". " + jobs.take(SLOTS).joinToString(", ") { "Job ${it.job.number}, ${it.job.app}" + if (it.ready) ", ready to look at" else "" }
         isClickable = true
         setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); tapped(stage) }
         pressable()
@@ -183,8 +192,14 @@ class JobColumn(c: Context, private val stage: JobStage, private val jobs: List<
         val x = r.left + context.px(7)
         c.drawText(number, x, base, print)
         val from = x + print.measureText(number) + context.px(6)
-        val until = r.right - context.px(5) - if (j.job.backs.isNotEmpty()) head * 0.35f else 0f
+        val until = r.right - context.px(5) - when { j.ready -> context.px(15).toFloat(); j.job.backs.isNotEmpty() -> head * 0.35f; else -> 0f }
+        // A long name is set a little smaller before any of it is cut
+        val size = app.textSize
+        val long = app.measureText(j.job.app)
+        if (long > until - from) app.textSize = size * ((until - from) / long).coerceIn(0.84f, 1f) * 0.995f
         c.drawText(TextUtils.ellipsize(j.job.app, app, until - from, TextUtils.TruncateAt.END).toString(), from, base, app)
+        app.textSize = size
+        if (j.ready) lens.draw(c, r.right - context.px(11), r.centerY(), context.px(3.6f).toFloat(), READY, 0f, 0.35f)
         if (seen < 1f) c.restore()
     }
 

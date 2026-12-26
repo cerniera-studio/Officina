@@ -201,7 +201,7 @@ object Commessa {
     }
 
     /** Before anything has been read, and when nothing names it. */
-    fun noted(j: Job) = JobStanding(JobStage.NOTED, if (j.backs.isEmpty()) "Nothing in ${j.app} names it yet" else "Sent back: waiting to be put right")
+    fun noted(j: Job) = JobStanding(JobStage.NOTED, if (j.backs.isEmpty()) "No work on it in ${j.app} yet" else "Sent back: waiting to be put right")
 
     /**
      * The first build on main that holds what landed at [landed]. A release carries the time of the commit it

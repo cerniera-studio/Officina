@@ -78,6 +78,8 @@ class MainActivity : Activity() {
     private var stood: Map<Int, JobStage>? = null
     /** What was being written when the Add sheet was lowered, kept until it is saved. */
     private var draft = ""
+    /** Puts the words being typed where the keyboard leaves room for them, again whenever the phone is turned. */
+    private var seat: (() -> Unit)? = null
     /** The studio's site, by repo name in lower case: what the public sees of each app. */
     private var site: Map<String, SiteApp> = emptyMap()
     /** Telaio: Kit main's newest commit, and where each app's Kit stands against it, by repo. */
@@ -155,6 +157,8 @@ class MainActivity : Activity() {
                 java.time.LocalDate.now().minusDays(1), "Riserva") to Standing(Progress.WAITING, "Nothing in Riserva names it yet")
             decided = listOf(one); render(); openDecided(one.first, one.second)
         }
+        // Held icon, "Add a job": straight to the words. Once only, so a page made again doesn't ask again
+        if (i?.getStringExtra("job") == "new") { i.removeExtra("job"); content.post { sheet?.dismiss(); addJob(null) } }
         // Commessa with a job in every standing, for the emulator: the page, its list, one job, or a new one
         i?.getStringExtra("commessa")?.let { how ->
             content.post {
@@ -222,6 +226,7 @@ class MainActivity : Activity() {
         super.onConfigurationChanged(c)
         if (!made) return
         Kit.follow(this)
+        if (sheet != null) seat?.invoke()
         val now = shapeOf(c)
         if (giroOn || now != drawnFor) render(turned = true)
         drawnFor = now
@@ -301,7 +306,9 @@ class MainActivity : Activity() {
                 autoNext?.let { (a, p) -> auto = a; autoPaused = p }; autoNext = null
                 decidedNext?.let { decided = it; bookRead = true }; decidedNext = null
                 jobsNext?.let { (open, shut) -> if (began > jobsSavedAt) { jobs = open; jobsClosed = shut; jobsRead = true } }; jobsNext = null
-                result.onSuccess { (b, k, w) -> site = w; benches = b.map { it.copy(title = title(it.repo, w)) }; basket = k; error = null; if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
+                result.onSuccess { (b, k, w) -> site = w; benches = b.map { it.copy(title = title(it.repo, w)) }; basket = k; error = null
+                    if (b.isNotEmpty()) getSharedPreferences("officina", MODE_PRIVATE).edit().putStringSet("job_apps", shown().filter { it !== faulty }.map { it.title }.toSet()).apply()
+                    if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
                     .onFailure { e -> error = if (e is GitHub.Limited || e.cause is GitHub.Limited) limitWords((e as? GitHub.Limited ?: e.cause as GitHub.Limited).resetAt) else (e.message ?: "Couldn't reach GitHub") }
                 if (!isDestroyed) { render(); openWanted() }
             }
@@ -1245,7 +1252,14 @@ class MainActivity : Activity() {
 
     /** One job's row: what is wanted, then its number, its kind and why it stands where it does. */
     private fun jobRow(j: JobAt, withStage: Boolean, tap: () -> Unit): View {
-        val sub = "Job ${j.job.number} · ${j.job.kind.title}\n" + (if (withStage) j.stage.title + ": " + j.why.replaceFirstChar { it.lowercase() } else j.why)
+        val since = j.job.noted?.let { agoWord(java.time.temporal.ChronoUnit.DAYS.between(it, java.time.LocalDate.now()).coerceAtLeast(0)) }
+        val head = "Job ${j.job.number} · ${j.job.kind.title}"
+        val sub = when {
+            j.stage == JobStage.NOTED && j.job.backs.isNotEmpty() -> "$head · sent back"
+            j.stage == JobStage.NOTED -> head + (since?.let { " · noted $it" } ?: "")
+            withStage && j.stage == JobStage.HAND -> "$head · in hand\n${j.why}"
+            else -> "$head\n${j.why}"
+        }
         val row = Row(this, j.job.words.replaceFirstChar { it.uppercase() }, sub, endValue("›", Kit.CHAMPAGNE), tap)
         row.titleView.maxLines = 3
         row.titleView.ellipsize = android.text.TextUtils.TruncateAt.END
@@ -1345,7 +1359,7 @@ class MainActivity : Activity() {
                     s.body.addView(primary("Seen, it's right") {
                         jobChange(s, "$name seen in ${job.app} (Officina)", "$name closed: seen") { Commessa.close(it, job.number, "seen $today" + (build?.let { b -> " in build $b" } ?: "")) }
                     }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12) })
-                    s.body.addView(primary("Not right", filled = false) { s.dismiss(); notRight(job, build) })
+                    s.body.addView(primary("Not right", filled = false) { s.dismiss(); notRight(job, build) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(8) })
                     say("Not right asks for a few words and sends it back to Noted, with the message for its second round.", 12.5f, Kit.MUTED, 0)
                 }
                 return@raise
@@ -1372,10 +1386,31 @@ class MainActivity : Activity() {
         inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
         typeface = Kit.sans(this@MainActivity, 450)
         maxLines = 4; minLines = 2; gravity = Gravity.TOP
+        imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN
         postDelayed({
             requestFocus(); setSelection(text.length)
             getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(this, 0)
         }, Kit.GLIDE + 40)
+    }
+
+    /**
+     * On the turned cover the keyboard leaves the height of one line, so there the words take the title's
+     * place beside the sheet's button; anywhere taller they stand first in its body.
+     */
+    private fun seatWords(s: Sheet, f: android.widget.EditText) {
+        val head = ((s.body.parent as? View)?.parent as? LinearLayout)?.getChildAt(1) as? LinearLayout
+        val name = head?.getChildAt(0)
+        fun put() {
+            val short = resources.configuration.screenHeightDp < 480
+            if (head == null || name == null) { if (f.parent == null) s.body.addView(f, 0); return }
+            val typing = f.hasFocus()
+            (f.parent as? android.view.ViewGroup)?.removeView(f)
+            f.minLines = if (short) 1 else 2; f.maxLines = if (short) 1 else 4
+            name.visibility = if (short) View.GONE else View.VISIBLE
+            if (short) head.addView(f, 0, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = px(12) }) else s.body.addView(f, 0, LinearLayout.LayoutParams(-1, -2))
+            if (typing) f.requestFocus()
+        }
+        put(); seat = { put() }
     }
 
     /** What is in the field, or null (saying so in the field) when it is empty. */
@@ -1386,7 +1421,8 @@ class MainActivity : Activity() {
     /** A new job, or [old] put in better words. */
     private fun addJob(app: String?, old: Job? = null) {
         val prefs = getSharedPreferences("officina", MODE_PRIVATE)
-        val names = shown().map { it.title }.ifEmpty { jobsDemo?.map { it.job.app }?.distinct().orEmpty() }.sortedBy { it.lowercase() }
+        // Opened from the icon, the rack may not be read yet: the apps as they were last read will do
+        val names = shown().filter { it !== faulty }.map { it.title }.ifEmpty { jobsDemo?.map { it.job.app }?.distinct() ?: prefs.getStringSet("job_apps", null)?.toList().orEmpty() }.sortedBy { it.lowercase() }
         val lead = app ?: prefs.getString("job_app", null)
         // The app it was opened from, or the last one used, comes first and is chosen
         val apps = names.filter { lead != null && Stages.same(it, lead) } + names.filter { lead == null || !Stages.same(it, lead) }
@@ -1412,7 +1448,7 @@ class MainActivity : Activity() {
                 override fun beforeTextChanged(c: CharSequence?, a: Int, b: Int, d: Int) {}
                 override fun onTextChanged(c: CharSequence?, a: Int, b: Int, d: Int) {}
             })
-            s.body.addView(f)
+            seatWords(s, f)
             s.body.addView(com.cerniera.kit.Chips(this, apps, 0) { where = apps[it] }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10) })
             s.body.addView(com.cerniera.kit.Segmented(this, JobKind.values().map { it.title }, kind.ordinal) { kind = JobKind.values()[it] }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6) })
             if (apps.isEmpty()) s.body.addView(text("The apps haven't been read yet. Close this, tap the pill at the top, and try again; your words are kept.", 13.5f, Kit.WARN).apply { setPadding(px(4), px(12), px(4), 0) })
@@ -1430,7 +1466,7 @@ class MainActivity : Activity() {
                 jobChange(s, "Job ${job.number} sent back (Officina)", "Job ${job.number} sent back to Noted") { Commessa.sendBack(it, job.number, System.currentTimeMillis(), build, wrong) }
             }
         }) { s ->
-            s.body.addView(f)
+            seatWords(s, f)
             s.body.addView(text("${job.app}: ${job.words}", 13.5f, Kit.MUTED).apply { setPadding(px(4), px(12), px(4), 0) })
         }
     }
@@ -1746,7 +1782,7 @@ class MainActivity : Activity() {
             "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. Waiting to start is the ideas you sent into development that no work names yet. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
             "The holding basket" to "Up to 13 undecided ideas, grouped by the app each would join (or New apps). Each shows two figures: how long it has been in the basket, and when you last looked at it. The lamp follows the second: green under 7 days, amber 7 to 13, rosso 14 or more and ready for a decision. Order them by last look or by time in the basket with the switch at the top. Tap an idea to keep it for now (the lamp goes back to green), send it into development, or drop it; the change is saved to BASKET.md on main, so it needs the token with Contents write. At 13 the basket is full: one idea leaves before another goes in.",
             "Into development" to "Saying yes doesn't start the work by itself. The idea moves to Waiting to start and gives you the message that does: copy it and paste it into a new chat in the Cerniera-studio project. Officina then watches the app it belongs to for a pull request, a branch or a change on main with the idea's name, and moves it to Building, then off the list once it is on main.",
-            "Commessa" to "Every tweak or feature you've decided on for an app that already exists, one card to a job. Add one here or on an app's bench, or ask for it in any chat. Noted means nothing has begun: open it for the message that starts the work in Claude, or copy all of one app's jobs at once so they arrive in one build. It moves to In hand once a branch or a pull request names the job, and to On your Fold once it is on the app's main; you never move a card yourself. When the build is on your phone, look, then say Seen, which closes it, or Not right with a few words, which sends it back to Noted. Ivory cards are tweaks, champagne ones features, and a rosso corner means it has been sent back. The list is JOBS.md in Officina's repo and is public, so leave out client names. Saving needs the token with Contents write. Ideas you're undecided on stay in the holding basket.",
+            "Commessa" to "Every tweak or feature you've decided on for an app that already exists, one card to a job. Add one here, on an app's bench or by holding Officina's icon, or ask for it in any chat. Noted means nothing has begun: open it for the message that starts the work in Claude, or copy all of one app's jobs at once so they arrive in one build. It moves to In hand once a branch or a pull request names the job, and to On your Fold once it is on the app's main; you never move a card yourself. When the build is on your phone, look, then say Seen, which closes it, or Not right with a few words, which sends it back to Noted. Ivory cards are tweaks, champagne ones features, a rosso corner means one has been sent back, and a green lamp that its build is on your phone. The list is JOBS.md in Officina's repo and is public, so leave out client names. Saving needs the token with Contents write. Ideas you're undecided on stay in the holding basket.",
             "Tagliando" to "While the Fold is charging, resting and on Wi-Fi, Officina installs each app's newest green build from main: only builds from main whose run passed, only for apps already on the phone, and never an older build than the phone has. Branch builds are never installed overnight. Sveglia is left alone when an alarm is due within two hours, and Officina updates itself last. In the morning one line above the rack says what was updated and which apps were held back because their main is rosso; Settings has the full account and the switch.",
             "The lamps" to "Each lamp on the rack reads one thing: the app's Build APK on main. Green passed, amber running, rosso failed. A branch, or any other job on GitHub, never lights it. When it is rosso the app's bench opens with the fault: which check failed and its first error, since when, whether the same check passed on the same code in another build (then it may be flaky), and what Tagliando is doing about it. Copy for Claude puts all of it in one message. A build GitHub refused to start is said to be that, not a failed test.",
             "Telaio" to "The Kit is the set of parts every app shares. When it improves, the new version goes to Collaudo first, then to each other app a day after Collaudo has had it; a newer version arriving meanwhile doesn't start that day again. The lamps: green has the newest Kit, amber is being updated now, unlit is waiting its turn, rosso needs a look. Only rosso asks anything of you. Tap the words above the lamps for the list, for Bring all up now (it skips the wait, never the tests), and for Pause. Tap an app's lamp for its bench, where the exact Kit commit is. Each update moves only the app's Kit pin, on a branch named telaio-kit-…, and joins main once the app's own build and tests pass there; if they fail, the update is held and main is untouched. The times are the earliest: GitHub starts the check when it has room, which can be a few hours later. Bring up and Pause need the token with Actions: Read and write; the workflow itself needs the TELAIO_TOKEN secret in the Kit repo.",
