@@ -142,7 +142,6 @@ class MainActivity : Activity() {
         val giveBack = Runnable { page.setPadding(0, 0, 0, 0); page.requestApplyInsets() }
         page.setOnApplyWindowInsetsListener { v, i ->
             val keys = if (i.isVisible(WindowInsets.Type.ime())) i.getInsets(WindowInsets.Type.ime()).bottom else 0
-            android.util.Log.d("OfficinaKeys", "ime $keys pad ${v.paddingBottom} h ${v.height}")
             if (keys > 0) { v.removeCallbacks(giveBack); if (v.paddingBottom != keys) v.setPadding(0, 0, 0, keys) }
             else if (v.paddingBottom > 0) { v.removeCallbacks(giveBack); v.postDelayed(giveBack, KEYS_GONE_MS) }
             // The keyboard already covers the bar at the foot: the page above it isn't to leave that room again
@@ -1413,9 +1412,16 @@ class MainActivity : Activity() {
         typeface = Kit.sans(this@MainActivity, 450)
         maxLines = 4; minLines = 2; gravity = Gravity.TOP
         imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN
+        val raise = { requestFocus(); setSelection(text.length); getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(this, 0); Unit }
         postDelayed({
-            requestFocus(); setSelection(text.length)
-            getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(this, 0)
+            // Opened cold from the icon, the page may not have the phone's attention yet, and a keyboard asked for
+            // before then never comes: so it is asked for the moment it has
+            if (hasWindowFocus()) raise()
+            else viewTreeObserver.addOnWindowFocusChangeListener(object : android.view.ViewTreeObserver.OnWindowFocusChangeListener {
+                override fun onWindowFocusChanged(has: Boolean) {
+                    if (has) { viewTreeObserver.removeOnWindowFocusChangeListener(this); post(raise) }
+                }
+            })
         }, Kit.GLIDE + 40)
     }
 

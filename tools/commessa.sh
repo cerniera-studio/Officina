@@ -14,12 +14,11 @@ see() {  # name, then the words that must be on the glass
   for w in "$@"; do echo "$seen" | grep -qF "$w" || bad "$name: \"$w\" isn't in view"; done
 }
 
-# The sheet itself on the glass with the keyboard up, by the champagne of its own button and choices: a sheet
-# that hasn't risen leaves none (26 Dec 2026), and while the window settles there may be no list of words to read
-risen() {
-  local n=$(adb exec-out screencap | python3 -c "import sys; d=sys.stdin.buffer.read()[16:]; print(d.count(bytes([0x9A,0x7A,0x45,0xFF])))")
-  [ "${n:-0}" -gt 3000 ] || bad "$1: the sheet isn't on the glass ($n)"
-}
+# The sheet itself on the glass with the keyboard up, looked at over and over (tools/look.py)
+risen() { python3 tools/look.py "Commessa, $1" 5 "shot-look.png" | tee -a shapes.txt; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; }
+
+# Android 13's emulator home screen takes the keyboard from the app in front (see tools/keys.sh): put away for this
+adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher; sleep 3
 
 # The words typed, in view with Save. Where Android can't list the glass at all because the emulator's window
 # won't settle (the main screen upright), that is said, and the sheet itself must still stand there
@@ -67,4 +66,5 @@ see "the empty board" "Nothing on the list" "Noted: no jobs"; adb exec-out scree
 adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity --es job new >/dev/null; sleep 6; see "the icon's shortcut" "A new job" "What should change?"; adb exec-out screencap -p > shot-commessa-shortcut.png
 crashed && bad "Officina crashed"
 adb shell settings put system user_rotation 0; adb shell wm size reset; adb shell wm density reset; sleep 3
+adb shell pm enable com.google.android.apps.nexuslauncher; sleep 5
 exit $fail
