@@ -17,11 +17,8 @@ see() {  # name, then the words that must be on the glass
 # The sheet itself on the glass with the keyboard up, by the champagne of its own button and choices: a sheet
 # that hasn't risen leaves none (26 Dec 2026), and while the window settles there may be no list of words to read
 risen() {
-  for try in 1 2 3; do
-    n=$(adb exec-out screencap | python3 -c "import sys; d=sys.stdin.buffer.read()[16:]; print(d.count(bytes([0x9A,0x7A,0x45,0xFF])))")
-    [ "${n:-0}" -gt 3000 ] && return; sleep 2
-  done
-  bad "$1: the sheet isn't on the glass ($n)"
+  local n=$(adb exec-out screencap | python3 -c "import sys; d=sys.stdin.buffer.read()[16:]; print(d.count(bytes([0x9A,0x7A,0x45,0xFF])))")
+  [ "${n:-0}" -gt 3000 ] || bad "$1: the sheet isn't on the glass ($n)"
 }
 
 # The words typed, in view with Save. Where Android can't list the glass at all because the emulator's window

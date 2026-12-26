@@ -32,6 +32,7 @@ Read through the REST API, with every answer kept and asked for again conditiona
 ## Tests on every build
 
 - **Emulator walk (Android 13):** the rack, the bench, the Workshop and the four shapes, with screenshots attached to the build's release.
+- **The keyboard:** sheets with words to type are opened in the four shapes on Android 13 and Android 16 and looked at five times over; the sheet must stand above the keyboard every time (`tools/keys.sh`, 26 Dec 2026).
 - **Android 16 check:** the build is installed on an Android 16 emulator, the Fold's Android, and opened in the four shapes (cover and main, portrait and turned). Any crash fails the run, so a build that can't open on the phone is never green and Tagliando never installs it overnight. Added on 22 Dec 2026, after build 36 closed on opening on the Fold while passing on Android 13. The same check (`.github/android16.sh`, job `android-16`) runs in every app's Build APK.
 
 ## Get the APK
