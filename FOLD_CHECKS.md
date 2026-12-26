@@ -30,6 +30,14 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [x] Waiting to start names the idea until work on it begins; it then shows under Building
 - [x] Tapping the pill reads the studio again; Settings holds only the token, with "read … ago" by the version
 
+## Commessa
+
+- [ ] Add a job on the cover: the keyboard leaves the words and Save in view, and the card then stands under Noted
+- [ ] Main screen: the board and an app's bench side by side, every card's number and app readable
+- [ ] Copy on a noted job pastes into Claude as one message
+- [ ] A job Claude has started moves to In hand, and to On your Fold once it is on main, without a touch from you
+- [ ] Not right sends the job back to Noted with your words, and its card has a rosso corner
+
 ## Giro
 
 - [x] The Workshop's first row says how many are to see, and opens the round

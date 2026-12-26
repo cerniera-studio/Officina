@@ -44,10 +44,14 @@ data class Idea(val name: String, val line: String, val added: java.time.LocalDa
 data class Decided(val name: String, val line: String, val day: java.time.LocalDate?, val host: String?, val built: java.time.LocalDate? = null)
 
 /** One pull request, as far as an idea needs it. [merged] is the day it went into main, if it did. */
-data class Pull(val number: Int, val title: String, val branch: String, val open: Boolean, val merged: java.time.LocalDate?)
+data class Pull(val number: Int, val title: String, val branch: String, val open: Boolean, val merged: java.time.LocalDate?,
+                /** The moment it was merged, for Commessa, where a job can land, come back and land again in a day. */
+                val mergedAt: Long = 0L)
 
 /** What a repo shows since an idea was decided: its pull requests, its branches, and main's commits (first lines). */
-data class Work(val pulls: List<Pull>, val branches: List<String>, val commits: List<String>)
+data class Work(val pulls: List<Pull>, val branches: List<String>, val commits: List<String>,
+                /** The same commits, each with when it reached the repo (Commessa). */
+                val log: List<Pair<String, Long>> = emptyList())
 
 enum class Progress { WAITING, BUILDING, BUILT }
 

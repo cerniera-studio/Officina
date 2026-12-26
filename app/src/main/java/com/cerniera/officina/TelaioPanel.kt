@@ -216,7 +216,7 @@ class TelaioPanel(c: Context, all: List<Telaio.Place>, first: String, columns: I
 }
 
 /** The instrument's plate: dark brushed metal, lit along its upper edge. */
-private class Plate(private val corner: Float, private val hair: Float) : android.graphics.drawable.Drawable() {
+class Plate(private val corner: Float, private val hair: Float) : android.graphics.drawable.Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     override fun draw(c: Canvas) {

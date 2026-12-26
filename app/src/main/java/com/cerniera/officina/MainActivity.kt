@@ -66,6 +66,18 @@ class MainActivity : Activity() {
     /** Whether BASKET.md has been read since Officina opened: without it, an empty list is no news at all. */
     private var bookRead = false
     @Volatile private var decidedNext: List<Pair<Decided, Standing>>? = null
+    /** Commessa (26 Dec 2026): the open jobs of JOBS.md, each with how far it has got, and the ones closed. */
+    private var jobs: List<Pair<Job, JobStanding>> = emptyList()
+    private var jobsClosed: List<Job> = emptyList()
+    private var jobsRead = false
+    /** A list read before the last change was saved is already out of date, and is let go. */
+    @Volatile private var jobsSavedAt = 0L
+    @Volatile private var jobsNext: Pair<List<Pair<Job, JobStanding>>, List<Job>>? = null
+    private var jobsDemo: List<JobAt>? = null
+    /** The column each job stood in when the board was last drawn, so a card that moves is seen to. */
+    private var stood: Map<Int, JobStage>? = null
+    /** What was being written when the Add sheet was lowered, kept until it is saved. */
+    private var draft = ""
     /** The studio's site, by repo name in lower case: what the public sees of each app. */
     private var site: Map<String, SiteApp> = emptyMap()
     /** Telaio: Kit main's newest commit, and where each app's Kit stands against it, by repo. */
@@ -143,6 +155,18 @@ class MainActivity : Activity() {
                 java.time.LocalDate.now().minusDays(1), "Riserva") to Standing(Progress.WAITING, "Nothing in Riserva names it yet")
             decided = listOf(one); render(); openDecided(one.first, one.second)
         }
+        // Commessa with a job in every standing, for the emulator: the page, its list, one job, or a new one
+        i?.getStringExtra("commessa")?.let { how ->
+            content.post {
+                jobsDemo = if (how == "empty") emptyList() else CommessaDemo.jobs(); render()
+                when (how) {
+                    "list" -> jobsSheet(JobStage.NOTED)
+                    "seen" -> openJob(jobsDemo!!.first { it.ready })
+                    "noted" -> openJob(jobsDemo!!.first())
+                    "add" -> addJob("Cielo")
+                }
+            }
+        }
         // Telaio with an app in every standing, for the emulator; "sheet" opens its sheet as well
         i?.getStringExtra("telaio")?.let { how ->
             content.post { telaioDemo = TelaioDemo.places(); render(); if (how == "sheet") telaioSheet() }
@@ -208,6 +232,7 @@ class MainActivity : Activity() {
     private fun load() {
         if (loading) return
         loading = true; render()
+        val began = System.currentTimeMillis()
         io.execute {
             val result = runCatching {
                 // Telaio's bring-ups first: one that went green is merged before the rack reads main's pins
@@ -266,6 +291,8 @@ class MainActivity : Activity() {
                 // The basket failing to read keeps the last one known, never sinks the rack
                 val book = runCatching { GitHub.basketFile(this)?.text }.getOrNull()
                 if (book != null) decidedNext = standings(book, repos.map { it.name }, rack)
+                val list = runCatching { GitHub.bookFile(this, Commessa.FILE)?.text }.getOrNull()
+                if (list != null) jobsNext = jobStandings(Commessa.open(list), repos.map { it.name }, rack) to Commessa.closed(list)
                 Triple(rack, book?.let { Stages.basket(it) } ?: basket, runCatching { onSite.get() }.getOrDefault(site))
             }
             runOnUiThread {
@@ -273,6 +300,7 @@ class MainActivity : Activity() {
                 kitNext?.let { (m, w) -> kitMain = m; weaves = w }; kitNext = null
                 autoNext?.let { (a, p) -> auto = a; autoPaused = p }; autoNext = null
                 decidedNext?.let { decided = it; bookRead = true }; decidedNext = null
+                jobsNext?.let { (open, shut) -> if (began > jobsSavedAt) { jobs = open; jobsClosed = shut; jobsRead = true } }; jobsNext = null
                 result.onSuccess { (b, k, w) -> site = w; benches = b.map { it.copy(title = title(it.repo, w)) }; basket = k; error = null; if (!GitHub.limited) loadedAt = System.currentTimeMillis() }
                     .onFailure { e -> error = if (e is GitHub.Limited || e.cause is GitHub.Limited) limitWords((e as? GitHub.Limited ?: e.cause as GitHub.Limited).resetAt) else (e.message ?: "Couldn't reach GitHub") }
                 if (!isDestroyed) { render(); openWanted() }
@@ -308,6 +336,19 @@ class MainActivity : Activity() {
                 ?: decided.firstOrNull { it.first.name == d.name }?.second
                 ?: Standing(Progress.WAITING, "${d.host} couldn't be read just now")
         }
+
+    /** Where each open job stands (Commessa): one look at each app that has any, from the day its oldest was noted. */
+    private fun jobStandings(open: List<Job>, repos: List<String>, rack: List<Bench>): List<Pair<Job, JobStanding>> {
+        val before = jobs.toMap()
+        val work = open.groupBy { it.app }.mapValues { (app, list) ->
+            val repo = rack.firstOrNull { Stages.same(it.repo, app) || Stages.same(it.title, app) }?.repo ?: repos.firstOrNull { Stages.same(it, app) }
+            repo?.let { r -> runCatching { GitHub.work(this, r, list.mapNotNull { it.noted }.minOrNull() ?: java.time.LocalDate.now().minusDays(60)) }.getOrNull() }
+        }
+        return open.map { j ->
+            // Couldn't be read now: the last answer stands, or else it says so
+            j to (work[j.app]?.let { Commessa.standing(j, it) } ?: before[j] ?: JobStanding(JobStage.NOTED, "${j.app} couldn't be read just now"))
+        }
+    }
 
     private fun limitWords(at: Long) = "GitHub's hourly limit is reached until " +
         java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) + ". A token raises it (Settings, below)."
@@ -370,6 +411,10 @@ class MainActivity : Activity() {
         screen.section("Workshop", Tier.APP)
         val stages = workshop()
         screen.add(stages)
+        // Commessa (26 Dec 2026): the tweaks and features decided on, followed from noted to seen
+        screen.section("Commessa", Tier.APP)
+        val board = commessa()
+        screen.add(board)
         // Telaio (11 Dec 2026): the Kit each app is built on, beside where each app stands
         screen.section("Telaio", Tier.APP)
         val frame = telaio()
@@ -398,7 +443,7 @@ class MainActivity : Activity() {
         val panes = Panes(this, screen)
         if (!wide()) {
             content.addView(screen.root)
-            panes.record(screen.root, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0)))
+            panes.record(screen.root, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "commessa" to board, "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0)))
             return
         }
         // Wide: the rack, and beside it the chosen app's bench, each scrolling on its own
@@ -416,7 +461,7 @@ class MainActivity : Activity() {
         if (pick != null) bench(pick, bench) else bench.addView(text(if (loading) "Reading the studio…" else "Nothing to show yet.", 15f, Kit.MUTED))
         row.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(bench) }, LinearLayout.LayoutParams(0, -1, 1f))
         content.addView(row)
-        panes.record(row, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0), "bench" to bench) +
+        panes.record(row, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "commessa" to board, "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0), "bench" to bench) +
             listOf("avaria-line", "avaria-copy", "avaria-open").associateWith { bench.findViewWithTag<View>(it) })
     }
 
@@ -552,6 +597,7 @@ class MainActivity : Activity() {
             })
         }
         into.addView(builds)
+        jobsBench(b, into)
         kitBench(b, into)
         b.newest?.body?.takeIf { it.isNotBlank() }?.let { notes ->
             into.addView(Fold(this, "Release notes", b.newest!!.name).apply { body.addView(text(notes.trim(), 13.5f, Kit.MUTED)) },
@@ -1143,7 +1189,7 @@ class MainActivity : Activity() {
     private fun basketChange(s: Sheet, message: String, done: String, then: () -> Unit = {}, edit: (String) -> String?) {
         toastLine("Saving to BASKET.md")
         io.execute {
-            val r = runCatching { GitHub.editBasket(this, message, edit) }
+            val r = runCatching { GitHub.editBook(this, "BASKET.md", message, edit) }
             runOnUiThread {
                 toastLine(r.fold({ done }, { "Not saved: ${it.message}" }))
                 if (r.isSuccess) {
@@ -1151,6 +1197,287 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    // ---- Commessa: every tweak and feature, from noted to seen (26 Dec 2026) -------------------------
+
+    private fun benchOf(app: String) = shown().firstOrNull { Stages.same(it.title, app) || Stages.same(it.repo, app) }
+
+    /** The open jobs as they stand this moment, with the build that holds each and the one on the phone. */
+    private fun jobsNow(): List<JobAt> = jobsDemo ?: jobs.map { (j, at) ->
+        val b = benchOf(j.app)
+        JobAt(j, at, if (at.landed > 0) b?.let { Commessa.buildWith(it.releases, at.landed) } else null, b?.let { installed(it) })
+    }
+
+    private fun canWriteJobs() = jobsDemo != null || Token.get(this) != null
+
+    /** The answer in words, Add beside it, and the board of cards beneath. */
+    private fun commessa(): LinearLayout {
+        val all = jobsNow()
+        val unread = jobsDemo == null && !jobsRead
+        val (head, line) = if (unread) (if (loading) "Reading the list" else "The list couldn't be read") to
+            (if (loading) "Officina is asking GitHub for the jobs." else "Tap the pill at the top to read the studio again.") else Commessa.headline(all)
+        val card = Card(this)
+        card.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(px(18), px(18), px(14), px(14))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(head, 23f, Kit.INK, displayFace = true))
+                addView(text(line, 14f, Kit.MUTED), LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(5) })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(text("Add", 15f, Kit.GROUND, 500).apply {
+                gravity = Gravity.CENTER
+                minHeight = px(48); minWidth = px(76)
+                background = android.graphics.drawable.InsetDrawable(rounded(Kit.CHAMPAGNE, px(22).toFloat()), 0, px(3), 0, px(3))
+                contentDescription = "Add a job"
+                setOnClickListener { it.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); addJob(null) }
+                pressable()
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(12) })
+        })
+        val now = all.associate { it.job.number to it.stage }
+        val moved = stood?.let { was -> now.filter { (n, st) -> was[n] != st }.keys } ?: emptySet()
+        if (!unread) stood = now
+        card.addView(CommessaBoard(this, all, moved) { jobsSheet(it) }, LinearLayout.LayoutParams(-1, -2).apply { marginStart = px(12); marginEnd = px(12); bottomMargin = px(12) })
+        return card
+    }
+
+    /** One job's row: what is wanted, then its number, its kind and why it stands where it does. */
+    private fun jobRow(j: JobAt, withStage: Boolean, tap: () -> Unit): View {
+        val sub = "Job ${j.job.number} · ${j.job.kind.title}\n" + (if (withStage) j.stage.title + ": " + j.why.replaceFirstChar { it.lowercase() } else j.why)
+        val row = Row(this, j.job.words.replaceFirstChar { it.uppercase() }, sub, endValue("›", Kit.CHAMPAGNE), tap)
+        row.titleView.maxLines = 3
+        row.titleView.ellipsize = android.text.TextUtils.TruncateAt.END
+        return lampRow(jobLamp(j), row)
+    }
+
+    private fun jobLamp(j: JobAt) = when {
+        j.ready -> Kit.GOOD
+        j.stage == JobStage.NOTED -> if (j.job.backs.isEmpty()) Kit.WARN else Kit.ROSSO
+        else -> Kit.CHAMPAGNE
+    }
+
+    /** The whole list, a stage at a time, grouped by app. */
+    private fun jobsSheet(first: JobStage) {
+        raise("Commessa", "Add" to { s -> s.dismiss(); addJob(null) }) { s ->
+            val all = jobsNow()
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            fun fill(st: JobStage) {
+                list.removeAllViews()
+                val some = all.filter { it.stage == st }
+                list.addView(text(if (some.isEmpty()) when (st) {
+                    JobStage.NOTED -> "Nothing noted. Add is at the top."
+                    JobStage.HAND -> "Nothing being worked on. A job moves here once a branch or a pull request names it."
+                    JobStage.FOLD -> "Nothing to look at. A job moves here once it is on its app's main."
+                } else st.line, 13.5f, Kit.MUTED).apply { setPadding(px(4), px(8), px(4), 0) })
+                some.groupBy { it.job.app }.toList().sortedBy { (app, l) -> (if (l.any { it.ready }) "0" else "1") + app.lowercase() }.forEach { (app, l) ->
+                    list.addView(text(app, 14f, Kit.MUTED, 500).apply { setPadding(px(4), px(14), px(4), px(8)) })
+                    list.addView(Card(this).apply { Commessa.inOrder(l).forEach { j -> row(jobRow(j, false) { s.dismiss(); openJob(j) }) } })
+                    if (st == JobStage.NOTED && l.size > 1) list.addView(copyAll(app, l), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10) })
+                }
+            }
+            s.body.addView(com.cerniera.kit.Segmented(this, JobStage.values().map { st -> st.title + " " + all.count { it.stage == st } }, first.ordinal) { fill(JobStage.values()[it]) },
+                LinearLayout.LayoutParams(-1, -2))
+            s.body.addView(list)
+            fill(first)
+        }
+    }
+
+    /** Several small jobs in one app are one piece of work: one message, one branch, one build to install. */
+    private fun copyAll(app: String, l: List<JobAt>): View {
+        lateinit var v: TextView
+        v = primary(if (l.size == 2) "Copy both $app jobs for Claude" else "Copy all ${l.size} $app jobs for Claude", filled = false) {
+            copyJobs(l.map { it.job })
+            v.text = "Copied. Paste it into a new chat"; v.setTextColor(Kit.GOOD)
+        }
+        return v
+    }
+
+    private fun copyJobs(l: List<Job>) = (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+        .setPrimaryClip(android.content.ClipData.newPlainText(Commessa.numbers(l), Commessa.message(l.sortedBy { it.number })))
+
+    /** One job: what is wanted, where it stands, and the answer it is waiting for. */
+    private fun openJob(j: JobAt) {
+        val job = j.job
+        val today = java.time.LocalDate.now()
+        val name = "Job ${job.number}"
+        val next = text("Copy the message, then paste it into a new chat in the Cerniera-studio project.", 14f, Kit.INK).apply { setPadding(px(4), 0, px(4), px(10)) }
+        val copy: Pair<String, (Sheet) -> Unit>? = if (j.stage != JobStage.NOTED) null else "Copy" to { _ ->
+            copyJobs(listOf(job))
+            next.text = "Copied. Now paste it into a new chat in the Cerniera-studio project."; next.setTextColor(Kit.GOOD)
+        }
+        raise(name, copy) { s ->
+            fun say(words: CharSequence, size: Float, colour: Int, below: Int, weight: Int = 400) =
+                s.body.addView(text(words, size, colour, weight).apply { setPadding(px(4), 0, px(4), px(below)) })
+            s.body.addView(lampRow(jobLamp(j), text(if (j.ready) "Ready to look at" else j.stage.title, 14f, Kit.INK, 500).apply { setPadding(px(10), 0, 0, 0) }),
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(10) })
+            say("${job.app} · ${job.kind.title}", 13.5f, Kit.CHAMPAGNE, 6, 500)
+            say(job.words.replaceFirstChar { it.uppercase() }, 16f, Kit.INK, 8)
+            say(listOfNotNull(
+                job.noted?.let { "Noted " + it.format(dayWords) + " (" + agoWord(java.time.temporal.ChronoUnit.DAYS.between(it, today).coerceAtLeast(0)) + ")" },
+                job.backs.size.takeIf { it > 0 }?.let { if (it == 1) "Sent back once" else "Sent back $it times" }, j.why).joinToString("\n"), 13.5f, Kit.MUTED, 16)
+            when (j.stage) {
+                JobStage.NOTED -> {
+                    s.body.addView(next)
+                    s.body.addView(text(Commessa.message(listOf(job)), 14.5f, Kit.INK).apply {
+                        setPadding(px(18), px(16), px(18), px(16))
+                        background = rounded(Kit.GROUND, px(20).toFloat(), Kit.HAIRLINE, px(1))
+                        setTextIsSelectable(true)
+                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(16) })
+                }
+                JobStage.HAND -> say("It moves to On your Fold by itself once it is on ${job.app}'s main.", 13.5f, Kit.MUTED, 8)
+                JobStage.FOLD -> {
+                    val b = benchOf(job.app)
+                    val rel = b?.releases?.firstOrNull { !it.prerelease }
+                    val launch = b?.appId?.let { packageManager.getLaunchIntentForPackage(it) }
+                    if (!j.ready && b != null && j.build != null && rel?.number != null && rel.number!! >= j.build)
+                        s.body.addView(primary("Install ${job.app} ${rel.number}") { install(b, rel) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12) })
+                    else if (j.ready && b != null && launch != null && b.appId != packageName)
+                        s.body.addView(primary("Open ${job.app}", filled = false) { runCatching { startActivity(launch) } }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12) })
+                }
+            }
+            if (!canWriteJobs()) { say("Add the GitHub token in Settings, with Contents: Read and write, to answer from here.", 13.5f, Kit.WARN, 0); return@raise }
+            if (j.stage == JobStage.FOLD) {
+                val build = j.build?.let { maxOf(it, j.phone?.takeIf { p -> p >= it } ?: it) }
+                // Only what is on the phone can be judged
+                if (j.ready) {
+                    s.body.addView(primary("Seen, it's right") {
+                        jobChange(s, "$name seen in ${job.app} (Officina)", "$name closed: seen") { Commessa.close(it, job.number, "seen $today" + (build?.let { b -> " in build $b" } ?: "")) }
+                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12) })
+                    s.body.addView(primary("Not right", filled = false) { s.dismiss(); notRight(job, build) })
+                    say("Not right asks for a few words and sends it back to Noted, with the message for its second round.", 12.5f, Kit.MUTED, 0)
+                }
+                return@raise
+            }
+            // Before it lands: change it, or let it go
+            s.body.addView(primary("Change the words", filled = false) { s.dismiss(); addJob(job.app, job) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12) })
+            var armed = false
+            lateinit var drop: TextView
+            drop = primary("Drop", filled = false) {
+                if (!armed) { armed = true; drop.text = "Tap again to drop $name"; drop.setTextColor(Kit.ROSSO); return@primary }
+                jobChange(s, "$name dropped (Officina)", "$name dropped") { Commessa.close(it, job.number, "dropped $today") }
+            }
+            s.body.addView(drop, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(12) })
+            s.body.addView(primary("It's already on main", filled = false) {
+                jobChange(s, "$name is on ${job.app}'s main (Officina)", "$name is on your Fold's list") { t -> Commessa.change(t, job.number) { it.copy(landed = System.currentTimeMillis() / 1000 * 1000) } }
+            })
+            s.body.addView(text("Only needed if the work went onto main without the job's number, so Officina couldn't recognise it.", 12.5f, Kit.MUTED).apply { setPadding(px(4), px(6), px(4), 0) })
+        }
+    }
+
+    /** A field for a few lines of words, with the keyboard up once the sheet has risen. */
+    private fun wordsField(hint: String, value: String) = field(hint, value).apply {
+        isSingleLine = false
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        typeface = Kit.sans(this@MainActivity, 450)
+        maxLines = 4; minLines = 2; gravity = Gravity.TOP
+        postDelayed({
+            requestFocus(); setSelection(text.length)
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(this, 0)
+        }, Kit.GLIDE + 40)
+    }
+
+    /** What is in the field, or null (saying so in the field) when it is empty. */
+    private fun said(f: android.widget.EditText): String? = Commessa.tidy(f.text.toString()).ifBlank { f.hint = "A few words first"; f.setHintTextColor(Kit.WARN); f.requestFocus(); null }
+
+    private fun lowerKeys(f: View) { getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(f.windowToken, 0) }
+
+    /** A new job, or [old] put in better words. */
+    private fun addJob(app: String?, old: Job? = null) {
+        val prefs = getSharedPreferences("officina", MODE_PRIVATE)
+        val names = shown().map { it.title }.ifEmpty { jobsDemo?.map { it.job.app }?.distinct().orEmpty() }.sortedBy { it.lowercase() }
+        val lead = app ?: prefs.getString("job_app", null)
+        // The app it was opened from, or the last one used, comes first and is chosen
+        val apps = names.filter { lead != null && Stages.same(it, lead) } + names.filter { lead == null || !Stages.same(it, lead) }
+        var where = apps.firstOrNull()
+        var kind = old?.kind ?: JobKind.TWEAK
+        val f = wordsField("What should change?", old?.words ?: draft)
+        raise(old?.let { "Job ${it.number}" } ?: "A new job", "Save" to { s ->
+            val words = said(f)
+            val to = where
+            if (!canWriteJobs()) toastLine("Add the GitHub token in Settings first")
+            else if (words != null && to != null) {
+                lowerKeys(f)
+                val today = java.time.LocalDate.now()
+                if (old != null) jobChange(s, "Job ${old.number} reworded (Officina)", "Job ${old.number} saved") { t -> Commessa.change(t, old.number) { it.copy(app = to, kind = kind, words = words) } }
+                else {
+                    prefs.edit().putString("job_app", to).apply()
+                    jobChange(s, "a ${kind.title.lowercase()} noted for $to (Officina)", "Noted for $to", { draft = "" }) { Commessa.add(it, to, kind, words, today) }
+                }
+            }
+        }) { s ->
+            if (old == null) f.addTextChangedListener(object : android.text.TextWatcher {
+                override fun afterTextChanged(e: android.text.Editable) { draft = e.toString() }
+                override fun beforeTextChanged(c: CharSequence?, a: Int, b: Int, d: Int) {}
+                override fun onTextChanged(c: CharSequence?, a: Int, b: Int, d: Int) {}
+            })
+            s.body.addView(f)
+            s.body.addView(com.cerniera.kit.Chips(this, apps, 0) { where = apps[it] }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10) })
+            s.body.addView(com.cerniera.kit.Segmented(this, JobKind.values().map { it.title }, kind.ordinal) { kind = JobKind.values()[it] }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6) })
+            if (apps.isEmpty()) s.body.addView(text("The apps haven't been read yet. Close this, tap the pill at the top, and try again; your words are kept.", 13.5f, Kit.WARN).apply { setPadding(px(4), px(12), px(4), 0) })
+            s.body.addView(text(if (canWriteJobs()) "The list is public on GitHub: leave out client names and anything private. An idea you're undecided on belongs in the holding basket."
+                else "Add the GitHub token in Settings, with Contents: Read and write, to save a job from here.", 12.5f, if (canWriteJobs()) Kit.MUTED else Kit.WARN).apply { setPadding(px(4), px(12), px(4), 0) })
+        }
+    }
+
+    /** Not right: what was wrong goes with it, back to Noted. */
+    private fun notRight(job: Job, build: Long?) {
+        val f = wordsField("What was wrong?", "")
+        raise("Not right", "Send back" to { s ->
+            said(f)?.let { wrong ->
+                lowerKeys(f)
+                jobChange(s, "Job ${job.number} sent back (Officina)", "Job ${job.number} sent back to Noted") { Commessa.sendBack(it, job.number, System.currentTimeMillis(), build, wrong) }
+            }
+        }) { s ->
+            s.body.addView(f)
+            s.body.addView(text("${job.app}: ${job.words}", 13.5f, Kit.MUTED).apply { setPadding(px(4), px(12), px(4), 0) })
+        }
+    }
+
+    private var savingJob = false
+
+    /**
+     * Saves one change to JOBS.md on main. The page takes the saved list at once, so a new card stands on the
+     * board as the sheet lowers; then the studio is read again for the rest. A refusal leaves the sheet, and
+     * the words in it, as they were.
+     */
+    private fun jobChange(s: Sheet, message: String, done: String, then: () -> Unit = {}, edit: (String) -> String?) {
+        if (jobsDemo != null) { toastLine("A demonstration: nothing is saved"); return }
+        if (savingJob) return
+        savingJob = true
+        toastLine("Saving")
+        io.execute {
+            val r = runCatching { GitHub.editBook(this, Commessa.FILE, "Commessa: $message", edit) }
+            runOnUiThread {
+                savingJob = false
+                toastLine(r.fold({ done }, { "Not saved: ${it.message}" }))
+                r.onSuccess { text ->
+                    jobsSavedAt = System.currentTimeMillis()
+                    val was = jobs.toMap()
+                    jobs = Commessa.open(text).map { j -> j to (was[j] ?: if (j.landed > j.since) JobStanding(JobStage.FOLD, "On ${j.app}'s main", j.landed) else Commessa.noted(j)) }
+                    jobsClosed = Commessa.closed(text); jobsRead = true
+                    then(); s.dismiss(); loadedAt = 0; load()
+                }
+            }
+        }
+    }
+
+    /** The bench's jobs: this app's open ones, one more, and what has been seen. */
+    private fun jobsBench(b: Bench, into: LinearLayout) {
+        if (b === faulty || (!jobsRead && jobsDemo == null)) return
+        into.addView(eyebrow("Jobs").apply { setPadding(px(4), px(18), 0, px(10)) })
+        val mine = jobsNow().filter { Stages.same(it.job.app, b.title) || Stages.same(it.job.app, b.repo) }
+        val card = Card(this)
+        JobStage.values().reversed().forEach { st -> Commessa.inOrder(mine.filter { it.stage == st }).forEach { j -> card.row(jobRow(j, true) { sheet?.dismiss(); openJob(j) }) } }
+        card.row(Row(this, "Add a job", if (mine.isEmpty()) "Nothing on ${b.title}'s list" else null, endValue("Add  ›", Kit.CHAMPAGNE)) { sheet?.dismiss(); addJob(b.title) })
+        into.addView(card)
+        val noted = mine.filter { it.stage == JobStage.NOTED }
+        if (noted.size > 1) into.addView(copyAll(b.title, noted), LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10) })
+        val seen = jobsClosed.filter { it.seen && (Stages.same(it.app, b.title) || Stages.same(it.app, b.repo)) }
+        if (seen.isNotEmpty()) into.addView(Fold(this, "Seen on the Fold", if (seen.size == 1) "1 job done" else "${seen.size} jobs done").apply {
+            body.addView(text(seen.joinToString("\n") { "Job ${it.number}, ${it.closed}: ${it.words}" }, 13.5f, Kit.MUTED))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10) })
     }
 
     // ---- Telaio: the Kit each app is built on (11 Dec 2026) -----------------------------------------
@@ -1382,7 +1709,7 @@ class MainActivity : Activity() {
         raise(if (owner == GitHub.ORG) "GitHub token" else "Token for $owner", "Save" to { s ->
             Token.set(this, f.text.toString().ifBlank { null }, owner); s.dismiss(); loadedAt = 0; load()
         }) { s ->
-            s.body.addView(text(if (owner == GitHub.ORG) "A fine-grained token for cerniera-studio with read access to Actions, Contents and Pull requests, and write access to Contents if ticks, and changes to the holding basket, are to be saved back. It is encrypted with a key held in Android's keystore. Leave empty and save to remove it."
+            s.body.addView(text(if (owner == GitHub.ORG) "A fine-grained token for cerniera-studio with read access to Actions, Contents and Pull requests, and write access to Contents if ticks, jobs, and changes to the holding basket, are to be saved back. It is encrypted with a key held in Android's keystore. Leave empty and save to remove it."
                 else "A fine-grained token with $owner as its resource owner, limited to the private app repos (Indagine), with read access to Actions, Contents and Pull requests. A token reaches one owner only, so this one is separate from the studio's. It is encrypted with a key held in Android's keystore and sent only to GitHub. Leave empty and save to remove it.",
                 13.5f, Kit.MUTED).apply { setPadding(0, 0, 0, px(12)) })
             s.body.addView(f)
@@ -1419,6 +1746,7 @@ class MainActivity : Activity() {
             "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. Waiting to start is the ideas you sent into development that no work names yet. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
             "The holding basket" to "Up to 13 undecided ideas, grouped by the app each would join (or New apps). Each shows two figures: how long it has been in the basket, and when you last looked at it. The lamp follows the second: green under 7 days, amber 7 to 13, rosso 14 or more and ready for a decision. Order them by last look or by time in the basket with the switch at the top. Tap an idea to keep it for now (the lamp goes back to green), send it into development, or drop it; the change is saved to BASKET.md on main, so it needs the token with Contents write. At 13 the basket is full: one idea leaves before another goes in.",
             "Into development" to "Saying yes doesn't start the work by itself. The idea moves to Waiting to start and gives you the message that does: copy it and paste it into a new chat in the Cerniera-studio project. Officina then watches the app it belongs to for a pull request, a branch or a change on main with the idea's name, and moves it to Building, then off the list once it is on main.",
+            "Commessa" to "Every tweak or feature you've decided on for an app that already exists, one card to a job. Add one here or on an app's bench, or ask for it in any chat. Noted means nothing has begun: open it for the message that starts the work in Claude, or copy all of one app's jobs at once so they arrive in one build. It moves to In hand once a branch or a pull request names the job, and to On your Fold once it is on the app's main; you never move a card yourself. When the build is on your phone, look, then say Seen, which closes it, or Not right with a few words, which sends it back to Noted. Ivory cards are tweaks, champagne ones features, and a rosso corner means it has been sent back. The list is JOBS.md in Officina's repo and is public, so leave out client names. Saving needs the token with Contents write. Ideas you're undecided on stay in the holding basket.",
             "Tagliando" to "While the Fold is charging, resting and on Wi-Fi, Officina installs each app's newest green build from main: only builds from main whose run passed, only for apps already on the phone, and never an older build than the phone has. Branch builds are never installed overnight. Sveglia is left alone when an alarm is due within two hours, and Officina updates itself last. In the morning one line above the rack says what was updated and which apps were held back because their main is rosso; Settings has the full account and the switch.",
             "The lamps" to "Each lamp on the rack reads one thing: the app's Build APK on main. Green passed, amber running, rosso failed. A branch, or any other job on GitHub, never lights it. When it is rosso the app's bench opens with the fault: which check failed and its first error, since when, whether the same check passed on the same code in another build (then it may be flaky), and what Tagliando is doing about it. Copy for Claude puts all of it in one message. A build GitHub refused to start is said to be that, not a failed test.",
             "Telaio" to "The Kit is the set of parts every app shares. When it improves, the new version goes to Collaudo first, then to each other app a day after Collaudo has had it; a newer version arriving meanwhile doesn't start that day again. The lamps: green has the newest Kit, amber is being updated now, unlit is waiting its turn, rosso needs a look. Only rosso asks anything of you. Tap the words above the lamps for the list, for Bring all up now (it skips the wait, never the tests), and for Pause. Tap an app's lamp for its bench, where the exact Kit commit is. Each update moves only the app's Kit pin, on a branch named telaio-kit-…, and joins main once the app's own build and tests pass there; if they fail, the update is held and main is untouched. The times are the earliest: GitHub starts the check when it has room, which can be a few hours later. Bring up and Pause need the token with Actions: Read and write; the workflow itself needs the TELAIO_TOKEN secret in the Kit repo.",

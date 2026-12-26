@@ -1,0 +1,23 @@
+# Commessa
+
+*A workshop's job order.* Every tweak or feature Mechack has decided he wants in an app that already exists, one job to a line. Officina reads this file and works out where each job stands. Ideas he is still undecided on belong in [`BASKET.md`](BASKET.md), not here.
+
+**This repo is public, so this file is too.** Never write a client's name, case detail, key or password in a job, Indagine's included.
+
+One line per job, under **Open**: `- **Job 12** (for Cielo; tweak; noted YYYY-MM-DD): what is wanted`. Take the next number after the highest anywhere in this file, closed jobs included, and never use one twice. `tweak` puts right or refines what is there; `feature` adds something new.
+
+**Name the work after the job,** and Officina moves it along by itself:
+
+- **Noted:** nothing in the app's repo names it yet.
+- **In hand:** a branch (`job-12`) or an open pull request (`Job 12: …`, or `Jobs 12, 14 and 15: …`) names it.
+- **On your Fold:** it is on the app's main, by a merged pull request or a commit naming it, and waits for Mechack to look.
+
+Mechack answers **Seen** or **Not right** in Officina. Not right adds `; back <time> from build N` to the bracket and his words to the line, and the job is Noted again; do its second round on a branch named `job-12-2` (then `-3`). Seen, or dropped, moves the line to **Closed** with the day. A job is its own check, so it doesn't also need a line in the app's FOLD_CHECKS.md. `; landed <time>` records work that reached main under another name.
+
+Change this file on main directly, one job at a time, as Officina does: a change to it alone builds nothing. Start the commit message with `Commessa:`.
+
+## Open
+
+## Closed
+
+Newest first.

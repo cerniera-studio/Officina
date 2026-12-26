@@ -11,6 +11,8 @@ import java.net.URL
 data class Release(
     val id: Long, val tag: String, val name: String, val prerelease: Boolean, val branch: String?,
     val published: Long, val body: String, val apk: Asset?, val shots: List<Asset>, val url: String,
+    /** When the commit it was built from was made: a release holds everything on main up to then. */
+    val made: Long = 0L,
 ) {
     /** The build number: the workflow run that made it, which is also its versionCode. */
     val number: Long? get() = tag.removePrefix("build-").toLongOrNull()
@@ -128,7 +130,7 @@ object GitHub {
             val branch = Regex("\\(([^)]+)\\)\\s*$").find(name)?.groupValues?.get(1)
             Release(r.getLong("id"), r.getString("tag_name"), name, r.optBoolean("prerelease"), branch,
                 time(r.optString("published_at")), r.optString("body"),
-                files.firstOrNull { it.name.endsWith(".apk") }, files.filter { it.name.endsWith(".png") }, r.optString("html_url"))
+                files.firstOrNull { it.name.endsWith(".apk") }, files.filter { it.name.endsWith(".png") }, r.optString("html_url"), time(r.optString("created_at")))
         // Newest means the highest build number (1 Dec 2026): a branch build can finish publishing after
         // a later build on main, and must not then pass for the newest
         }.filter { it.apk != null }.sortedWith(compareByDescending<Release> { it.number ?: -1L }.thenByDescending { it.published })
@@ -225,29 +227,36 @@ object GitHub {
         val pulls = list("pulls?state=all&sort=created&direction=desc&per_page=50") ?: return null
         val branches = list("branches?per_page=100") ?: return null
         val commits = list("commits?since=${day}T00:00:00Z&per_page=100") ?: return null
+        val log = commits.mapNotNull { it.optJSONObject("commit") }.map {
+            it.optString("message").lineSequence().firstOrNull().orEmpty() to time(it.optJSONObject("committer")?.optString("date").orEmpty())
+        }
         return Work(pulls.map {
             val merged = it.optString("merged_at").takeIf { s -> s.isNotBlank() && s != "null" }
             Pull(it.optInt("number"), it.optString("title"), it.optJSONObject("head")?.optString("ref").orEmpty(), it.optString("state") == "open",
-                merged?.let { m -> runCatching { java.time.LocalDate.parse(m.take(10)) }.getOrNull() })
-        }, branches.map { it.optString("name") }, commits.map { it.optJSONObject("commit")?.optString("message").orEmpty().lineSequence().firstOrNull().orEmpty() })
+                merged?.let { m -> runCatching { java.time.LocalDate.parse(m.take(10)) }.getOrNull() }, merged?.let { m -> time(m) } ?: 0L)
+        }, branches.map { it.optString("name") }, log.map { it.first }, log)
     }
 
     /** BASKET.md and the version GitHub holds, needed to save a change back. */
-    fun basketFile(c: Context): ChecksFile? {
-        val o = JSONObject(get(c, "/repos/$ORG/officina/contents/BASKET.md") ?: return null)
+    fun basketFile(c: Context): ChecksFile? = bookFile(c, "BASKET.md")
+
+    /** One of the lists kept in Officina's own repo: BASKET.md, or Commessa's JOBS.md. */
+    fun bookFile(c: Context, name: String): ChecksFile? {
+        val o = JSONObject(get(c, "/repos/$ORG/officina/contents/$name") ?: return null)
         return ChecksFile(String(android.util.Base64.decode(o.optString("content"), android.util.Base64.DEFAULT)), o.optString("sha"))
     }
 
     /**
-     * Changes one idea in BASKET.md on main (9 Dec 2026): read fresh, changed by [edit], saved back.
-     * [edit] returns null when the idea is no longer there. Needs the studio's token with Contents write.
+     * Changes one line of such a list on main (9 Dec 2026): read fresh, changed by [edit], saved back, and
+     * returned as saved. [edit] returns null when the line is no longer there. Needs the studio's token with
+     * Contents write.
      */
-    fun editBasket(c: Context, message: String, edit: (String) -> String?) {
-        val path = "/repos/$ORG/officina/contents/BASKET.md"
-        cacheFile(c, path).delete()
-        val file = basketFile(c) ?: throw java.io.IOException("BASKET.md couldn't be read")
-        val text = edit(file.text) ?: throw java.io.IOException("its line in BASKET.md has changed or gone")
-        putFile(c, "officina", "BASKET.md", text, file.sha, message)
+    fun editBook(c: Context, name: String, message: String, edit: (String) -> String?): String {
+        cacheFile(c, "/repos/$ORG/officina/contents/$name").delete()
+        val file = bookFile(c, name) ?: throw java.io.IOException("$name couldn't be read")
+        val text = edit(file.text) ?: throw java.io.IOException("its line in $name has changed or gone")
+        putFile(c, "officina", name, text, file.sha, message)
+        return text
     }
 
     /** The app's package name, read once from its build file and kept. */

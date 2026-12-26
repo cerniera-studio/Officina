@@ -38,3 +38,12 @@ Mechack's standing rule for every repo and session. The full version is the proj
 3. **Visible by default.** What he asked for is on and visible once he installs the build, unless he said otherwise. If it needs a setting, permission or another app, ask before building.
 4. **Re-check before merging.** Whoever merges compares his exact words with what the code does, including work written by another session. Raise any difference with him first.
 5. **Say what he'll see.** Every "done" names what he will see and where, alongside main's commit and Build APK number.
+
+# Commessa: log the tweak (26 Dec 2026)
+
+Every tweak or feature Mechack asks for in an app that already exists is a job in `JOBS.md` (this repo, on main), whichever chat he asks in. The file says how to write one.
+
+1. **Asked for but not being built now:** add its line and tell him the number.
+2. **Being built:** name the branch `job-<number>` and begin the pull request's title `Job <number>:`, so Officina follows it by itself. Several small jobs in one app go together: `Jobs 12, 14 and 15:`.
+3. **Undecided ideas** go to the holding basket (`BASKET.md`), not here.
+4. **The file is public:** no client names, case detail, keys or passwords.

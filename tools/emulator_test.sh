@@ -45,6 +45,8 @@ adb shell am start -n $PKG/.MainActivity --es tagliando preview; sleep 5
 
 bash tools/telaio.sh || telaiofail=1
 
+bash tools/commessa.sh || commessafail=1
+
 bash tools/avaria.sh || avariafail=1
 
 bash tools/giro.sh || girofail=1
@@ -53,4 +55,4 @@ bash tools/shapes.sh
 
 adb logcat -d > app-log.txt
 if crashed; then echo "::error::Officina crashed"; exit 1; fi
-if [ -n "$waitfail$girofail$avariafail$telaiofail" ]; then exit 1; fi
+if [ -n "$waitfail$girofail$avariafail$telaiofail$commessafail" ]; then exit 1; fi
