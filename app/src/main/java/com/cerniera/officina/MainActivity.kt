@@ -135,6 +135,9 @@ class MainActivity : Activity() {
      * been gone long enough to be gone.
      */
     private fun makeRoomForKeys() {
+        // Drawn to the glass's edges on every Android, as from 15 it always is: before that, a page that isn't is
+        // never told of the keyboard. Every page and sheet here already keeps clear of the bars by itself.
+        window.setDecorFitsSystemWindows(false)
         val page = findViewById<View>(android.R.id.content)
         val giveBack = Runnable { page.setPadding(0, 0, 0, 0); page.requestApplyInsets() }
         page.setOnApplyWindowInsetsListener { v, i ->
