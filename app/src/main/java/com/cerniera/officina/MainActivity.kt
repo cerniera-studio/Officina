@@ -128,17 +128,22 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Sheets stand on the keyboard, never behind it (26 Dec 2026). Left to itself Android slid the whole window
-     * up instead, and lost its place whenever the window was laid out again, leaving the sheet out of sight. Up
-     * to Android 14 the window is shrunk for us and nothing is left here to do; from 15 the page is drawn to the
-     * glass's edges, keyboard and all, and the room is made here.
+     * Sheets stand on the keyboard, never behind it (26 Dec 2026). Android's own ways of making room both failed on
+     * the main screen: slid up, the window lost its place whenever it was laid out again; shrunk, it was given its
+     * full height back for moments at a time, over and over, while a taskbar was coming and going. So the window is
+     * left alone and the room is made here: taken the moment the keyboard is there, and given back only once it has
+     * been gone long enough to be gone.
      */
     private fun makeRoomForKeys() {
-        findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { v, i ->
+        val page = findViewById<View>(android.R.id.content)
+        val giveBack = Runnable { page.setPadding(0, 0, 0, 0); page.requestApplyInsets() }
+        page.setOnApplyWindowInsetsListener { v, i ->
             val keys = if (i.isVisible(WindowInsets.Type.ime())) i.getInsets(WindowInsets.Type.ime()).bottom else 0
-            if (v.paddingBottom != keys) v.setPadding(0, 0, 0, keys)
+            android.util.Log.d("OfficinaKeys", "ime $keys pad ${v.paddingBottom} h ${v.height}")
+            if (keys > 0) { v.removeCallbacks(giveBack); if (v.paddingBottom != keys) v.setPadding(0, 0, 0, keys) }
+            else if (v.paddingBottom > 0) { v.removeCallbacks(giveBack); v.postDelayed(giveBack, KEYS_GONE_MS) }
             // The keyboard already covers the bar at the foot: the page above it isn't to leave that room again
-            if (keys == 0) i else WindowInsets.Builder(i).setInsets(WindowInsets.Type.ime(), android.graphics.Insets.NONE)
+            if (v.paddingBottom == 0) i else WindowInsets.Builder(i).setInsets(WindowInsets.Type.ime(), android.graphics.Insets.NONE)
                 .setInsets(WindowInsets.Type.navigationBars(), i.getInsets(WindowInsets.Type.navigationBars()).let { android.graphics.Insets.of(it.left, it.top, it.right, 0) }).build()
         }
     }
@@ -1800,6 +1805,8 @@ class MainActivity : Activity() {
         fun title(repo: String, site: Map<String, SiteApp>) = site[repo.lowercase()]?.name?.takeIf { it.isNotBlank() } ?: title(repo)
 
         const val LIFT_WATCH_MS = 90_000L
+        /** The keyboard counts as gone after this long without it. */
+        const val KEYS_GONE_MS = 220L
 
         val NOTES = listOf(
             "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. Waiting to start is the ideas you sent into development that no work names yet. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
