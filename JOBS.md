@@ -18,7 +18,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 ## Open
 
-- **Job 1** (for Fold Motion; feature; noted 2026-12-26; back 2026-12-26T19:01:32Z from build 177): Chiavistello, the latch. When you open the phone onto the lock screen, the opening plays there too, as brief as ever and without touching the lock, over the clock through Accessibility access. Not right in build 177: Doesn't seem to work
+- **Job 1** (for Fold Motion; feature; noted 2026-12-26; back 2026-12-26T19:01:32Z from build 177; landed 2026-12-26T19:12:37Z): Chiavistello, the latch. When you open the phone onto the lock screen, the opening plays there too, as brief as ever and without touching the lock, over the clock through Accessibility access. Not right in build 177: Doesn't seem to work
 
 ## Closed
 
