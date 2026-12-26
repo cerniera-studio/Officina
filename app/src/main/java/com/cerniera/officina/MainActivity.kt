@@ -119,11 +119,28 @@ class MainActivity : Activity() {
         Kit.follow(this)
         content = FrameLayout(this)
         setContentView(content)
+        makeRoomForKeys()
         giroOn = saved?.getBoolean("giro") == true
         Tagliando.schedule(this)
         hook(intent)
         drawnFor = shapeOf(resources.configuration)
         render()
+    }
+
+    /**
+     * Sheets stand on the keyboard, never behind it (26 Dec 2026). Left to itself Android slid the whole window
+     * up instead, and lost its place whenever the window was laid out again, leaving the sheet out of sight. Up
+     * to Android 14 the window is shrunk for us and nothing is left here to do; from 15 the page is drawn to the
+     * glass's edges, keyboard and all, and the room is made here.
+     */
+    private fun makeRoomForKeys() {
+        findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { v, i ->
+            val keys = if (i.isVisible(WindowInsets.Type.ime())) i.getInsets(WindowInsets.Type.ime()).bottom else 0
+            if (v.paddingBottom != keys) v.setPadding(0, 0, 0, keys)
+            // The keyboard already covers the bar at the foot: the page above it isn't to leave that room again
+            if (keys == 0) i else WindowInsets.Builder(i).setInsets(WindowInsets.Type.ime(), android.graphics.Insets.NONE)
+                .setInsets(WindowInsets.Type.navigationBars(), i.getInsets(WindowInsets.Type.navigationBars()).let { android.graphics.Insets.of(it.left, it.top, it.right, 0) }).build()
+        }
     }
 
     /** False while Crash shows its report instead of the page: nothing below may touch the page then. */
@@ -168,6 +185,7 @@ class MainActivity : Activity() {
                     "seen" -> openJob(jobsDemo!!.first { it.ready })
                     "noted" -> openJob(jobsDemo!!.first())
                     "add" -> addJob("Cielo")
+                    "wrong" -> jobsDemo!!.first { it.ready }.let { notRight(it.job, it.build) }
                 }
             }
         }
