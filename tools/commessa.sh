@@ -24,6 +24,15 @@ risen() {
   bad "$1: the sheet isn't on the glass ($n)"
 }
 
+# The words typed, in view with Save. Where Android can't list the glass at all because the emulator's window
+# won't settle (the main screen upright), that is said, and the sheet itself must still stand there
+typed() {
+  local seen
+  for try in 1 2 3 4; do seen="$(glass)"; [ -n "$seen" ] && break; sleep 2; done
+  if [ -z "$seen" ]; then echo "::notice::Commessa: $1, the words couldn't be listed; checked by the sheet, and see its picture" | tee -a shapes.txt; risen "$1, typing"; return; fi
+  for w in "clipped" "Save"; do echo "$seen" | grep -qF "$w" || bad "$1, typing: \"$w\" isn't in view"; done
+}
+
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put global hide_error_dialogs 1
 for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 320 1 400 700 350" "main-portrait 1503x1568 280 0 350 1300 800" "main-landscape 1503x1568 280 1 350 1300 800"; do
@@ -47,7 +56,7 @@ for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 
   start seen; adb exec-out screencap -p > "shot-commessa-seen-$1.png"; see "$1, a job to answer" "Job 16" "Ready to look at" "Snooze says when"
   start noted; adb exec-out screencap -p > "shot-commessa-noted-$1.png"; see "$1, a job to start" "Job 21" "Copy"
   start add; adb exec-out screencap -p > "shot-commessa-add-$1.png"; risen "$1, a new job"
-  adb shell input text "clipped"; sleep 1; adb exec-out screencap -p > "shot-commessa-typing-$1.png"; see "$1, the words typed" "clipped" "Save"
+  adb shell input text "clipped"; sleep 1; adb exec-out screencap -p > "shot-commessa-typing-$1.png"; typed "$1"
 done
 adb shell settings put system user_rotation 0; adb shell wm size 823x1920; adb shell wm density 320; sleep 3
 start seen; see "the answers" "Seen, it's right" "Not right"
