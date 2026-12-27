@@ -20,11 +20,12 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 - **Job 1** (for Fold Motion; feature; noted 2026-12-26; back 2026-12-26T19:01:32Z from build 177; landed 2026-12-26T19:12:37Z): Chiavistello, the latch. When you open the phone onto the lock screen, the opening plays there too, as brief as ever and without touching the lock, over the clock through Accessibility access. Not right in build 177: Doesn't seem to work
 - **Job 2** (for Abaco; tweak; noted 2026-12-27): The Play audit's fixes (Google AI Studio, build 38): no crash on huge powers, exponents typed into the converter or a zero rate; 1 ÷ 3 = then × 3 = gives 1; Share and Clear kept apart from the tape's top line; dark bar icons and deeper inks in Light mode; TalkBack moves key by key and names every key; larger text fits; the Kit's family parts out of the Play build; Privacy policy in Settings
-- **Job 3** (for Nodo; feature; noted 2026-12-27): Proroga. When a knot comes due, the notification's third button is the Later that fits: When home if you're out and home is set, Tomorrow 09:00 after 20:00, otherwise 1 hour. Later inside Nodo offers When home too
-- **Job 4** (for Fold Widgets; feature; noted 2026-12-27): Tribuna, with the Kit. Events from calendars you only follow (fixtures, holidays) never trigger Partenza's leave-by, Momento's leaving soon or Cielo's weather at the event's place
-- **Job 5** (for Riserva; feature; noted 2026-12-27): Trasferta. When the next diary event with a place keeps you out past your usual charge and the battery won't last, Riserva says so hours ahead, with the top-up that fixes it
-- **Job 6** (for Indagine; feature; noted 2026-12-27): Vigilanza. Checks HMRC's register of businesses supervised for money laundering, and its suspension and penalty lists, for companies in sectors that must be supervised
 
 ## Closed
 
 Newest first.
+
+- **Job 6** (for Indagine; feature; noted 2026-12-27; dropped 2026-12-27): Vigilanza. Logged by mistake: undecided, so it is in the holding basket
+- **Job 5** (for Riserva; feature; noted 2026-12-27; dropped 2026-12-27): Trasferta. Logged by mistake: undecided, so it is in the holding basket
+- **Job 4** (for Fold Widgets; feature; noted 2026-12-27; dropped 2026-12-27): Tribuna, with the Kit. Logged by mistake: undecided, so it is in the holding basket
+- **Job 3** (for Nodo; feature; noted 2026-12-27; dropped 2026-12-27): Proroga. Logged by mistake: undecided, so it is in the holding basket
