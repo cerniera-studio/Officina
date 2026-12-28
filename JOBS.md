@@ -30,6 +30,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 14** (for Schedario; feature; noted 2026-12-28): A scroll handle for long folders
 - **Job 15** (for Schedario; feature; noted 2026-12-28): A home screen that welcomes, more prominent than the present first page
 - **Job 16** (for Schedario; tweak; noted 2026-12-28): The free space also says what it means in documents, films and music, not only photos
+- **Job 17** (for Schedario; feature; noted 2026-12-28): Options once a picture is open, as Samsung's and Solid Explorer's viewers offer
 
 ## Closed
 
