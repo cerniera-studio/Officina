@@ -18,7 +18,6 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 ## Open
 
-- **Job 1** (for Fold Motion; feature; noted 2026-12-26; back 2026-12-26T19:01:32Z from build 177; landed 2026-12-26T19:12:37Z): Chiavistello, the latch. When you open the phone onto the lock screen, the opening plays there too, as brief as ever and without touching the lock, over the clock through Accessibility access. Not right in build 177: Doesn't seem to work
 - **Job 2** (for Abaco; tweak; noted 2026-12-27): The Play audit's fixes (Google AI Studio, build 38): no crash on huge powers, exponents typed into the converter or a zero rate; 1 ÷ 3 = then × 3 = gives 1; Share and Clear kept apart from the tape's top line; dark bar icons and deeper inks in Light mode; TalkBack moves key by key and names every key; larger text fits; the Kit's family parts out of the Play build; Privacy policy in Settings
 - **Job 7** (for Fold Taskbar; tweak; noted 2026-12-27): Easier to hit, from the audit against Fitts's Law: every touch area on the bar, the grip, Spia's lamps, the collapsed tab, the hold menus and Stallo's plaque at least 48 dp; the grip's six dots drawn apart; the grid button in line with the icons
 - **Job 8** (for Fold Motion; tweak; noted 2026-12-27): The page sometimes shows for a moment before the opening plays. The main screen should be black from its first instant, on every style
@@ -40,6 +39,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 Newest first.
 
+- **Job 1** (for Fold Motion; feature; noted 2026-12-26; back 2026-12-26T19:01:32Z from build 177; landed 2026-12-26T19:12:37Z; seen 2026-12-28 in build 189): Chiavistello, the latch. When you open the phone onto the lock screen, the opening plays there too, as brief as ever and without touching the lock, over the clock through Accessibility access. Not right in build 177: Doesn't seem to work
 - **Job 6** (for Indagine; feature; noted 2026-12-27; dropped 2026-12-27): Vigilanza. Logged by mistake: undecided, so it is in the holding basket
 - **Job 5** (for Riserva; feature; noted 2026-12-27; dropped 2026-12-27): Trasferta. Logged by mistake: undecided, so it is in the holding basket
 - **Job 4** (for Fold Widgets; feature; noted 2026-12-27; dropped 2026-12-27): Tribuna, with the Kit. Logged by mistake: undecided, so it is in the holding basket
