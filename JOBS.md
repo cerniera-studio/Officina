@@ -25,6 +25,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 9** (for Fold Taskbar; feature; noted 2026-12-27): Search in the All apps grid. A field on the grid's edge nearest the bar; tap it and type, the matches draw together above the keyboard, and Enter opens the first
 - **Job 10** (for Schedario; tweak; noted 2026-12-28): The look leans Bauhaus: clear, straight and quiet, with Gaudí and Alfa Romeo as elements rather than the lead. Interactivity, fluid movement and the finishes stay
 - **Job 11** (for Schedario; tweak; noted 2026-12-28): Something to show progress whenever a move, copy or delete takes a while, above all when emptying or deleting from the bin, which shows nothing today
+- **Job 12** (for Schedario; tweak; noted 2026-12-28): The folders' lines run level. They slant today, which looks unfinished
 
 ## Closed
 
