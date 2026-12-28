@@ -29,6 +29,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 13** (for Schedario; tweak; noted 2026-12-28): The menu for a file or folder shows while it is still held, not when the finger lifts
 - **Job 14** (for Schedario; feature; noted 2026-12-28): A scroll handle for long folders
 - **Job 15** (for Schedario; feature; noted 2026-12-28): A home screen that welcomes, more prominent than the present first page
+- **Job 16** (for Schedario; tweak; noted 2026-12-28): The free space also says what it means in documents, films and music, not only photos
 
 ## Closed
 
