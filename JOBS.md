@@ -31,6 +31,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 15** (for Schedario; feature; noted 2026-12-28): A home screen that welcomes, more prominent than the present first page
 - **Job 16** (for Schedario; tweak; noted 2026-12-28): The free space also says what it means in documents, films and music, not only photos
 - **Job 17** (for Schedario; feature; noted 2026-12-28): Options once a picture is open, as Samsung's and Solid Explorer's viewers offer
+- **Job 18** (for Fold Taskbar; feature; noted 2026-12-28): Cortesia, a courtesy. When the bar would cover one of an app's buttons, it slides along the edge or shrinks to its thin line. It reads where an app's buttons sit, but never their words
 
 ## Closed
 
