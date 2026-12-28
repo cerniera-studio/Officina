@@ -34,6 +34,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 18** (for Fold Taskbar; feature; noted 2026-12-28): Cortesia, a courtesy. When the bar would cover one of an app's buttons, it slides along the edge or shrinks to its thin line. It reads where an app's buttons sit, but never their words
 - **Job 19** (for Schedario; feature; noted 2026-12-28): Files and folders grouped under headings that follow the sort: letters by name, months by date, bands by size, and by kind. Small groups share a row, so no holes are left
 - **Job 20** (for Schedario; feature; noted 2026-12-28): Categories brought forward: photos, films, music, documents, downloads and install files from the home screen, and a place to look through what could be cleared (large, old, copies, screenshots)
+- **Job 21** (for Schedario; tweak; noted 2026-12-28): The bin stands on its own, apart from the folders and always in the same place, rather than as the last line of the list. A carried file can be dropped on it from anywhere
 
 ## Closed
 
