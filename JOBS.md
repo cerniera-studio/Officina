@@ -23,7 +23,6 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 15** (for Schedario; feature; noted 2026-12-28): A home screen that welcomes, more prominent than the present first page
 - **Job 16** (for Schedario; tweak; noted 2026-12-28): The free space also says what it means in documents, films and music, not only photos
 - **Job 17** (for Schedario; feature; noted 2026-12-28): Options once a picture is open, as Samsung's and Solid Explorer's viewers offer
-- **Job 19** (for Schedario; feature; noted 2026-12-28): Files and folders grouped under headings that follow the sort: letters by name, months by date, bands by size, and by kind. Small groups share a row, so no holes are left
 - **Job 20** (for Schedario; feature; noted 2026-12-28): Categories brought forward: photos, films, music, documents, downloads and install files from the home screen, and a place to look through what could be cleared (large, old, copies, screenshots)
 - **Job 21** (for Schedario; tweak; noted 2026-12-28): The bin stands on its own, apart from the folders and always in the same place, rather than as the last line of the list. A carried file can be dropped on it from anywhere
 
@@ -31,6 +30,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 Newest first.
 
+- **Job 19** (for Schedario; feature; noted 2026-12-28; seen 2026-12-29 in build 32): Files and folders grouped under headings that follow the sort: letters by name, months by date, bands by size, and by kind. Small groups share a row, so no holes are left
 - **Job 14** (for Schedario; feature; noted 2026-12-28; seen 2026-12-29 in build 32): A scroll handle for long folders
 - **Job 11** (for Schedario; tweak; noted 2026-12-28; seen 2026-12-29 in build 32): Something to show progress whenever a move, copy or delete takes a while, above all when emptying or deleting from the bin, which shows nothing today
 - **Job 12** (for Schedario; tweak; noted 2026-12-28; seen 2026-12-29 in build 32): The folders' lines run level. They slant today, which looks unfinished
