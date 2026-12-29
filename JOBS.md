@@ -19,12 +19,12 @@ Change this file on main directly, one job at a time, as Officina does: a change
 ## Open
 
 - **Job 8** (for Fold Motion; tweak; noted 2026-12-27; back 2026-12-29T00:11:40Z from build 189): The page sometimes shows for a moment before the opening plays. The main screen should be black from its first instant, on every style. Not right in build 189: Still see some of the content before the animation
-- **Job 21** (for Schedario; tweak; noted 2026-12-28): The bin stands on its own, apart from the folders and always in the same place, rather than as the last line of the list. A carried file can be dropped on it from anywhere
 
 ## Closed
 
 Newest first.
 
+- **Job 21** (for Schedario; tweak; noted 2026-12-28; seen 2026-12-29 in build 32): The bin stands on its own, apart from the folders and always in the same place, rather than as the last line of the list. A carried file can be dropped on it from anywhere
 - **Job 20** (for Schedario; feature; noted 2026-12-28; seen 2026-12-29 in build 32): Categories brought forward: photos, films, music, documents, downloads and install files from the home screen, and a place to look through what could be cleared (large, old, copies, screenshots)
 - **Job 17** (for Schedario; feature; noted 2026-12-28; seen 2026-12-29 in build 32): Options once a picture is open, as Samsung's and Solid Explorer's viewers offer
 - **Job 16** (for Schedario; tweak; noted 2026-12-28; seen 2026-12-29 in build 32): The free space also says what it means in documents, films and music, not only photos
