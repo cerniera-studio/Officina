@@ -20,7 +20,6 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 - **Job 8** (for Fold Motion; tweak; noted 2026-12-27; back 2026-12-29T00:11:40Z from build 189): The page sometimes shows for a moment before the opening plays. The main screen should be black from its first instant, on every style. Not right in build 189: Still see some of the content before the animation
 - **Job 13** (for Schedario; tweak; noted 2026-12-28): The menu for a file or folder shows while it is still held, not when the finger lifts, and stays once it does. A carried file can also go up one folder at the panel's outer edge
-- **Job 14** (for Schedario; feature; noted 2026-12-28): A scroll handle for long folders
 - **Job 15** (for Schedario; feature; noted 2026-12-28): A home screen that welcomes, more prominent than the present first page
 - **Job 16** (for Schedario; tweak; noted 2026-12-28): The free space also says what it means in documents, films and music, not only photos
 - **Job 17** (for Schedario; feature; noted 2026-12-28): Options once a picture is open, as Samsung's and Solid Explorer's viewers offer
@@ -32,6 +31,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 Newest first.
 
+- **Job 14** (for Schedario; feature; noted 2026-12-28; seen 2026-12-29 in build 32): A scroll handle for long folders
 - **Job 11** (for Schedario; tweak; noted 2026-12-28; seen 2026-12-29 in build 32): Something to show progress whenever a move, copy or delete takes a while, above all when emptying or deleting from the bin, which shows nothing today
 - **Job 12** (for Schedario; tweak; noted 2026-12-28; seen 2026-12-29 in build 32): The folders' lines run level. They slant today, which looks unfinished
 - **Job 10** (for Schedario; tweak; noted 2026-12-28; seen 2026-12-29 in build 32): The look leans Bauhaus: clear, straight and quiet, with Gaudí and Alfa Romeo as elements rather than the lead. Interactivity, fluid movement and the finishes stay
