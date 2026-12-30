@@ -33,12 +33,12 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 ## Commessa
 
 - [ ] Add a job on the cover: the keyboard leaves the words and Save in view, and the card then stands under Noted
-- [ ] Hold Officina's icon: Add a job opens straight to the words
+- [x] Hold Officina's icon: Add a job opens straight to the words
 - [ ] Cover turned: the words being typed stay in view beside Save, above the keyboard
 - [ ] Main screen: the board and an app's bench side by side, every card's number and app readable
-- [ ] Copy on a noted job pastes into Claude as one message
-- [ ] A job Claude has started moves to In hand, and to On your Fold once it is on main, without a touch from you
-- [ ] Not right sends the job back to Noted with your words, and its card has a rosso corner
+- [x] Copy on a noted job pastes into Claude as one message
+- [x] A job Claude has started moves to In hand, and to On your Fold once it is on main, without a touch from you
+- [x] Not right sends the job back to Noted with your words, and its card has a rosso corner
 
 ## Giro
 
