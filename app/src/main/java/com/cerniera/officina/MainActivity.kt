@@ -200,6 +200,10 @@ class MainActivity : Activity() {
         i?.getStringExtra("telaio")?.let { how ->
             content.post { telaioDemo = TelaioDemo.places(); render(); if (how == "sheet") telaioSheet() }
         }
+        // The whole rack, with apps on the phone: some with something to say, or none
+        i?.getStringExtra("rack")?.let { how ->
+            content.post { rackDemoQuiet = how == "quiet"; rackDemo = RackDemo.benches(rackDemoQuiet); telaioDemo = RackDemo.places(rackDemoQuiet); render() }
+        }
         // A demonstration fault: Collaudo's own of 22 Dec 2026, under another name
         i?.getStringExtra("avaria")?.let { how ->
             // Any other word is an app's name: its real bench, opened once it has been read
@@ -385,10 +389,14 @@ class MainActivity : Activity() {
     private fun limitWords(at: Long) = "GitHub's hourly limit is reached until " +
         java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(at)) + ". A token raises it (Settings, below)."
 
-    private fun installed(b: Bench): Long? = if (b === faulty) AvariaDemo.ON_PHONE else b.appId?.let { id -> runCatching { packageManager.getPackageInfo(id, 0).longVersionCode }.getOrNull() }
+    private fun installed(b: Bench): Long? = if (rackDemo != null) RackDemo.installed(b.repo, rackDemoQuiet) else if (b === faulty) AvariaDemo.ON_PHONE else b.appId?.let { id -> runCatching { packageManager.getPackageInfo(id, 0).longVersionCode }.getOrNull() }
 
     // Retired apps are never shown or named in the app (29 Nov 2026)
-    private fun shown() = listOfNotNull(faulty) + benches.filter { !it.retired }
+    private fun shown() = rackDemo ?: (listOfNotNull(faulty) + benches.filter { !it.retired })
+
+    /** A full rack for the emulator's pictures (`--es rack preview` or `quiet`). */
+    private var rackDemo: List<Bench>? = null
+    private var rackDemoQuiet = false
 
     // ---- Drawing -----------------------------------------------------------------------------
 
@@ -439,18 +447,8 @@ class MainActivity : Activity() {
                 row(Row(this@MainActivity, "Allow installs", "Android asks once before Officina may install apps", endValue("Open  ›", Kit.CHAMPAGNE)) { askInstalls() })
             })
         }
-        // The Workshop first: where every app stands. Then the rack, then the settings.
-        screen.section("Workshop", Tier.APP)
-        val stages = workshop()
-        screen.add(stages)
-        // Commessa (26 Dec 2026): the tweaks and features decided on, followed from noted to seen
-        screen.section("Commessa", Tier.APP)
-        val board = commessa()
-        screen.add(board)
-        // Telaio (11 Dec 2026): the Kit each app is built on, beside where each app stands
-        screen.section("Telaio", Tier.APP)
-        val frame = telaio()
-        screen.add(frame)
+        // In the order it is needed (Job 22, 30 Dec 2026): the rack first, as every app's build and state is what
+        // matters most; then the work decided on, the Kit, and where each app and idea stands. Settings last.
         screen.section("The rack", Tier.APP)
         // Tagliando's morning line: what was updated overnight, for the day after (5 Dec 2026)
         Tagliando.line(Tagliando.last(this), stillHeld = { t -> benches.firstOrNull { title(it.repo) == t }?.run?.green != true })?.let { line ->
@@ -458,8 +456,11 @@ class MainActivity : Activity() {
             words.setSpan(android.text.style.ForegroundColorSpan(Kit.CHAMPAGNE), 0, line.indexOf(':').coerceAtLeast(0), android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             screen.add(text(words, 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(10)) })
         }
+        // Giro at its head: the checks waiting on him, from every app
+        val round = Card(this).apply { row(giroRow()) }
+        screen.add(round)
         val rack = rack()
-        screen.add(rack)
+        screen.add(rack, px(10))
         (error ?: if (GitHub.limited) "GitHub's hourly limit is spent, so this is the list as last read. It resets at " +
             java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(GitHub.limitedUntil)) + "; a token raises the limit (Settings, below)." else null)
             ?.let { screen.add(text(it, 13.5f, Kit.WARN).apply { setPadding(px(4), px(10), px(4), 0) }) }
@@ -470,16 +471,27 @@ class MainActivity : Activity() {
                 (if (n == 1) "it" else "them") + " out of content/apps.js in the site's repo.", 13.5f, Kit.WARN)
                 .apply { setPadding(px(4), px(10), px(4), 0) })
         }
+        // Commessa (26 Dec 2026): the tweaks and features decided on, followed from noted to seen
+        screen.section("Commessa", Tier.APP)
+        val board = commessa()
+        screen.add(board)
+        // Telaio (11 Dec 2026): the Kit each app is built on
+        screen.section("Telaio", Tier.APP)
+        val frame = telaio()
+        screen.add(frame)
+        screen.section("Workshop", Tier.APP)
+        val stages = workshop()
+        screen.add(stages)
         settings(screen)
 
         val panes = Panes(this, screen)
         if (!wide()) {
             content.addView(screen.root)
-            panes.record(screen.root, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "commessa" to board, "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0)))
+            panes.record(screen.root, mapOf("giro" to round, "workshop" to stages, "first-stage" to stages.getChildAt(0), "commessa" to board, "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0)))
             return
         }
         // Wide: the rack, and beside it the chosen app's bench, each scrolling on its own
-        val pick = shown().firstOrNull { it.repo == chosen } ?: shown().firstOrNull()
+        val pick = shown().firstOrNull { it.repo == chosen } ?: racked().firstOrNull()
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Kit.GROUND)
@@ -493,50 +505,73 @@ class MainActivity : Activity() {
         if (pick != null) bench(pick, bench) else bench.addView(text(if (loading) "Reading the studio…" else "Nothing to show yet.", 15f, Kit.MUTED))
         row.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(bench) }, LinearLayout.LayoutParams(0, -1, 1f))
         content.addView(row)
-        panes.record(row, mapOf("workshop" to stages, "first-stage" to stages.getChildAt(0), "commessa" to board, "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0), "bench" to bench) +
+        panes.record(row, mapOf("giro" to round, "workshop" to stages, "first-stage" to stages.getChildAt(0), "commessa" to board, "telaio" to frame, "rack" to rack, "first-app" to rack.getChildAt(0), "bench" to bench) +
             listOf("avaria-line", "avaria-copy", "avaria-open").associateWith { bench.findViewWithTag<View>(it) })
     }
 
-    /** The rack: one row per app, newest build first, each with the lamp of main's build. */
+    private fun quiet(b: Bench) = Rack.quiet(b.newest?.number, b.newest?.prerelease == true, installed(b), b.run?.rosso == true, place(b).stand == Telaio.Stand.STUCK)
+
+    /** The apps as the rack stands them. */
+    private fun racked() = Rack.order(shown(), { it.run?.rosso == true }, { quiet(it) })
+
+    /** The rack: every app with the lamp of main's build. What has something to say first, in full; the rest a line each. */
     private fun rack(): LinearLayout {
         val card = Card(this)
-        val list = shown()
+        val list = racked()
         if (list.isEmpty()) card.row(Row(this, if (loading) "Reading the studio…" else "No builds found", if (loading) null else "Tap the pill at the top to read again"))
-        list.forEach { b ->
-            val newest = b.newest!!
-            val have = installed(b)
-            val ready = newest.number?.let { n -> have == null || n > have } == true
-            val seen = Prefs.seen(this, b.repo) == newest.id
-            val end = endValue(when { have == null -> "Install  ›"; ready -> "Update  ›"; else -> "Installed" }, if (ready) Kit.CHAMPAGNE else Kit.MUTED)
-            if (ready) end.setOnClickListener { install(b, newest) }
-            // Where each build came from, said every time (29 Nov 2026): a branch build can look
-            // finished on the phone while main never got it, so branch builds are flagged in amber
-            val onPhone = b.releases.firstOrNull { it.number == have }
-            val sub = buildString {
-                site[b.repo.lowercase()]?.let { append(it.roleWord + " · ") }
-                append("Build ${newest.number ?: newest.tag} · ${origin(newest)} · ${ago(newest.published)}")
-                if (newest.prerelease) b.onMain?.let { append("\nOn main: build ${it.number ?: it.tag}") }
-                if (have != null && (ready || onPhone?.prerelease == true))
-                    append("\nOn the phone: build $have" + (onPhone?.takeIf { it.prerelease }?.let { ", ${origin(it)}" } ?: ""))
-                checksLeft(b)?.let { if (it > 0) append("\n$it still to see on the Fold") }
-                // Only what needs him: an app waiting its turn for the Kit is not news on the rack (25 Dec 2026)
-                if (place(b).stand == Telaio.Stand.STUCK) append("\nKit update held: see Telaio")
-            }
-            val r = Row(this, b.title, sub, end) { choose(b) }
-            r.subView.text = flagBranches(sub)
-            card.row(LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                // The lamp reads the app's Build APK on main and nothing else: green passed, amber running, rosso failed
-                addView(View(this@MainActivity).apply { background = rounded(lamp(b.run), px(5).toFloat()); contentDescription = lampWords(b.run) },
-                    LinearLayout.LayoutParams(px(10), px(10)).apply { marginStart = px(16) })
-                addView(r, LinearLayout.LayoutParams(0, -2, 1f))
-                // A build not yet looked at carries a champagne dot
-                if (!seen) addView(View(this@MainActivity).apply { background = rounded(Kit.CHAMPAGNE, px(3).toFloat()) },
-                    LinearLayout.LayoutParams(px(6), px(6)).apply { marginEnd = px(10) })
-            })
-        }
+        val (still, asks) = list.partition { quiet(it) }
+        asks.forEach { card.row(rackRow(it, fullRow(it))) }
+        if (still.isNotEmpty()) card.row(text(Rack.caption(still.size, list.size), 13f, Kit.MUTED).apply { setPadding(px(18), px(14), px(18), px(12)) })
+        still.forEach { card.row(rackRow(it, lineRow(it))) }
         return card
+    }
+
+    /** The lamp before the row, and after it the champagne dot of a build not yet looked at; its place is kept, so the ends line up. */
+    private fun rackRow(b: Bench, r: Row): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        // The lamp reads the app's Build APK on main and nothing else: green passed, amber running, rosso failed
+        addView(View(this@MainActivity).apply { background = rounded(lamp(b.run), px(5).toFloat()); contentDescription = lampWords(b.run) },
+            LinearLayout.LayoutParams(px(10), px(10)).apply { marginStart = px(16) })
+        addView(r, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(View(this@MainActivity).apply {
+            background = rounded(Kit.CHAMPAGNE, px(3).toFloat())
+            if (Prefs.seen(this@MainActivity, b.repo) == b.newest!!.id) visibility = View.INVISIBLE else contentDescription = "Not looked at yet"
+        }, LinearLayout.LayoutParams(px(6), px(6)).apply { marginEnd = px(10) })
+    }
+
+    /** One line: the app, its build and what is left to see. Where it came from is said once, above. */
+    private fun lineRow(b: Bench): Row {
+        val left = checksLeft(b) ?: 0
+        return Row(this, b.title, null, endValue(Rack.line(b.newest!!.number!!, left), Kit.MUTED)) { choose(b) }.apply {
+            minimumHeight = px(48)
+            setPadding(px(18), px(10), px(8), px(10))
+            contentDescription = "${b.title}, build ${b.newest!!.number} on main, installed" + if (left > 0) ", $left still to see on the Fold" else ""
+        }
+    }
+
+    /** Everything about an app with something to say. */
+    private fun fullRow(b: Bench): Row {
+        val newest = b.newest!!
+        val have = installed(b)
+        val ready = newest.number?.let { n -> have == null || n > have } == true
+        val end = endValue(when { have == null -> "Install  ›"; ready -> "Update  ›"; else -> "Installed" }, if (ready) Kit.CHAMPAGNE else Kit.MUTED)
+        if (ready) end.setOnClickListener { install(b, newest) }
+        // Where each build came from (29 Nov 2026): a branch build can look finished on the phone while
+        // main never got it, so branch builds are flagged in amber
+        val onPhone = b.releases.firstOrNull { it.number == have }
+        val sub = buildString {
+            site[b.repo.lowercase()]?.let { append(it.roleWord + " · ") }
+            append("Build ${newest.number ?: newest.tag} · ${origin(newest)} · ${ago(newest.published)}")
+            if (b.run?.rosso == true) append("\nMain's build failed: tap for why")
+            if (newest.prerelease) b.onMain?.let { append("\nOn main: build ${it.number ?: it.tag}") }
+            if (have != null && (ready || onPhone?.prerelease == true))
+                append("\nOn the phone: build $have" + (onPhone?.takeIf { it.prerelease }?.let { ", ${origin(it)}" } ?: ""))
+            checksLeft(b)?.let { if (it > 0) append("\n$it still to see on the Fold") }
+            // Only what needs him: an app waiting its turn for the Kit is not news on the rack (25 Dec 2026)
+            if (place(b).stand == Telaio.Stand.STUCK) append("\nKit update held: see Telaio")
+        }
+        return Row(this, b.title, sub, end) { choose(b) }.apply { subView.text = flagBranches(sub); setPadding(px(18), px(14), px(8), px(14)) }
     }
 
     /** Where a build came from: "main", or the branch it is still on (29 Nov 2026). */
@@ -798,7 +833,6 @@ class MainActivity : Activity() {
     /** One row per stage, the apps in it named beneath; a tap lists them with the reason for each. */
     private fun workshop(): LinearLayout {
         val card = Card(this)
-        card.row(giroRow())
         val byStage = shown().groupBy { placed(it).stage }
         Stage.values().forEach { st ->
             val names = when (st) {
@@ -831,9 +865,9 @@ class MainActivity : Activity() {
 
     // ---- Giro: every open check, walked as one round (19 Dec 2026) ----------------------------------
 
-    /** "Giro · 129 to see": the one row the round begins from. */
+    /** "Giro · 129 to see": the one row the round begins from, at the head of the rack. */
     private fun giroRow(): Row {
-        if (benches.isEmpty()) return Row(this, "Giro", if (loading) "Reading the studio…" else "Nothing read yet")
+        if (shown().isEmpty()) return Row(this, "Giro", if (loading) "Reading the studio…" else "Nothing read yet")
         val desk = GiroDesk(); val store = desk.store
         val stops = desk.stops(); val total = stops.size + desk.absent() + desk.reported()
         val round = store.round()
@@ -898,7 +932,7 @@ class MainActivity : Activity() {
         override fun open(stop: Stop) {
             if (giroDemo) return
             val b = benches.firstOrNull { it.repo == stop.repo } ?: return
-            // Officina's own checks are in Officina: the round waits behind its row in the Workshop
+            // Officina's own checks are in Officina: the round waits behind its row above the rack
             if (b.appId == packageName) { leaveGiro(); return }
             val i = b.appId?.let { packageManager.getLaunchIntentForPackage(it) }
             if (i == null) toastLine("${b.title} has no page to open") else runCatching { startActivity(i) }.onFailure { toastLine("${b.title} couldn't be opened") }
@@ -1571,11 +1605,24 @@ class MainActivity : Activity() {
     /**
      * Telaio at a glance (25 Dec 2026): the answer in words, then the instrument. A new Kit runs left to
      * right, from the Kit to Collaudo to the apps, and every app has a lamp of its own beneath.
+     * While every app is up to date that is one line, and the lamps are a tap away in the sheet (30 Dec 2026).
      */
     private fun telaio(): LinearLayout {
         val all = places()
         val (head, line) = telaioHead(all)
         val card = Card(this)
+        if (Telaio.settled(all, telaioDemo == null && autoPaused == true, if (telaioDemo == null) auto?.problem else null)) {
+            val well = all.any { it.stand == Telaio.Stand.OK }
+            card.row(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(LampView(this@MainActivity, if (well) Telaio.Stand.OK else Telaio.Stand.UNREAD), LinearLayout.LayoutParams(px(26), px(26)).apply { marginStart = px(10) })
+                addView(Row(this@MainActivity, head, if (well) null else line, endValue("›", Kit.CHAMPAGNE)) { telaioSheet() }.apply {
+                    setPadding(px(10), px(14), px(16), px(14))
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            })
+            return card
+        }
         card.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1818,21 +1865,21 @@ class MainActivity : Activity() {
         const val KEYS_GONE_MS = 220L
 
         val NOTES = listOf(
+            "The rack" to "Every app in one rack, first on the page. An app with something to say stands at the top in full: a failed build first, then a build to install, one still on a branch, or a Kit update held back. The rest take a line each: the lamp, the name, the build and how many checks are left to see. All of those are on main, with that same build on your phone. Within each part the newest build comes first, and a build you haven't looked at carries a champagne dot. Tap any app for its bench.",
+            "Main or branch" to "\"main\" is the real app, and every app on a single line in the rack is on it. A build still on a branch says so in amber, with main's newest build beneath it, so a change that only looks finished on the phone can't pass for one that is.",
+            "The lamps" to "Each lamp on the rack reads one thing: the app's Build APK on main. Green passed, amber running, rosso failed. A branch, or any other job on GitHub, never lights it. When it is rosso the app's bench opens with the fault: which check failed and its first error, since when, whether the same check passed on the same code in another build (then it may be flaky), and what Tagliando is doing about it. Copy for Claude puts all of it in one message. A build GitHub refused to start is said to be that, not a failed test.",
+            "Giro" to "At the head of the rack: every check still to see on the Fold, from every app on the phone, walked as one round. It asks for what can be seen the way you are holding the phone, newest builds first, then says which way to turn it. Open the app, look, come back, and say Seen, Not right (with a few words) or Later. Ten is a round, and it ends as one report to paste into Claude. Checks that need the charger, a night, a heavy day or the dark wait, and come forward when you open Officina in that moment; a heavy day is taken to be 40% battery or less between noon and nine in the evening. A line that names several shapes is ticked once it has been seen in each. Not right stays on the phone, and that check returns when a newer build is installed.",
+            "Commessa" to "Every tweak or feature you've decided on for an app that already exists, one card to a job. Add one here, on an app's bench or by holding Officina's icon, or ask for it in any chat. Noted means nothing has begun: open it for the message that starts the work in Claude, or copy all of one app's jobs at once so they arrive in one build. It moves to In hand once a branch or a pull request names the job, and to On your Fold once it is on the app's main; you never move a card yourself. When the build is on your phone, look, then say Seen, which closes it, or Not right with a few words, which sends it back to Noted. Ivory cards are tweaks, champagne ones features, a rosso corner means one has been sent back, and a green lamp that its build is on your phone. The list is JOBS.md in Officina's repo and is public, so leave out client names. Saving needs the token with Contents write. Ideas you're undecided on stay in the holding basket.",
+            "Telaio" to "The Kit is the set of parts every app shares. When it improves, the new version goes to Collaudo first, then to each other app a day after Collaudo has had it; a newer version arriving meanwhile doesn't start that day again. While every app has the newest Kit, Telaio is one line; tap it for the list. It opens out to its lamps when an app is updating, waiting or stuck. Green has the newest Kit, amber is being updated now, unlit is waiting its turn, rosso needs a look. Only rosso asks anything of you. Tap the words above the lamps for the list, for Bring all up now (it skips the wait, never the tests), and for Pause. Tap an app's lamp for its bench, where the exact Kit commit is. Each update moves only the app's Kit pin, on a branch named telaio-kit-…, and joins main once the app's own build and tests pass there; if they fail, the update is held and main is untouched. The times are the earliest: GitHub starts the check when it has room, which can be a few hours later. Bring up and Pause need the token with Actions: Read and write; the workflow itself needs the TELAIO_TOKEN secret in the Kit repo.",
             "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. Waiting to start is the ideas you sent into development that no work names yet. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",
             "The holding basket" to "Up to 13 undecided ideas, grouped by the app each would join (or New apps). Each shows two figures: how long it has been in the basket, and when you last looked at it. The lamp follows the second: green under 7 days, amber 7 to 13, rosso 14 or more and ready for a decision. Order them by last look or by time in the basket with the switch at the top. Tap an idea to keep it for now (the lamp goes back to green), send it into development, or drop it; the change is saved to BASKET.md on main, so it needs the token with Contents write. At 13 the basket is full: one idea leaves before another goes in.",
             "Into development" to "Saying yes doesn't start the work by itself. The idea moves to Waiting to start and gives you the message that does: copy it and paste it into a new chat in the Cerniera-studio project. Officina then watches the app it belongs to for a pull request, a branch or a change on main with the idea's name, and moves it to Building, then off the list once it is on main.",
-            "Commessa" to "Every tweak or feature you've decided on for an app that already exists, one card to a job. Add one here, on an app's bench or by holding Officina's icon, or ask for it in any chat. Noted means nothing has begun: open it for the message that starts the work in Claude, or copy all of one app's jobs at once so they arrive in one build. It moves to In hand once a branch or a pull request names the job, and to On your Fold once it is on the app's main; you never move a card yourself. When the build is on your phone, look, then say Seen, which closes it, or Not right with a few words, which sends it back to Noted. Ivory cards are tweaks, champagne ones features, a rosso corner means one has been sent back, and a green lamp that its build is on your phone. The list is JOBS.md in Officina's repo and is public, so leave out client names. Saving needs the token with Contents write. Ideas you're undecided on stay in the holding basket.",
             "Tagliando" to "While the Fold is charging, resting and on Wi-Fi, Officina installs each app's newest green build from main: only builds from main whose run passed, only for apps already on the phone, and never an older build than the phone has. Branch builds are never installed overnight. Sveglia is left alone when an alarm is due within two hours, and Officina updates itself last. In the morning one line above the rack says what was updated and which apps were held back because their main is rosso; Settings has the full account and the switch.",
-            "The lamps" to "Each lamp on the rack reads one thing: the app's Build APK on main. Green passed, amber running, rosso failed. A branch, or any other job on GitHub, never lights it. When it is rosso the app's bench opens with the fault: which check failed and its first error, since when, whether the same check passed on the same code in another build (then it may be flaky), and what Tagliando is doing about it. Copy for Claude puts all of it in one message. A build GitHub refused to start is said to be that, not a failed test.",
-            "Telaio" to "The Kit is the set of parts every app shares. When it improves, the new version goes to Collaudo first, then to each other app a day after Collaudo has had it; a newer version arriving meanwhile doesn't start that day again. The lamps: green has the newest Kit, amber is being updated now, unlit is waiting its turn, rosso needs a look. Only rosso asks anything of you. Tap the words above the lamps for the list, for Bring all up now (it skips the wait, never the tests), and for Pause. Tap an app's lamp for its bench, where the exact Kit commit is. Each update moves only the app's Kit pin, on a branch named telaio-kit-…, and joins main once the app's own build and tests pass there; if they fail, the update is held and main is untouched. The times are the earliest: GitHub starts the check when it has room, which can be a few hours later. Bring up and Pause need the token with Actions: Read and write; the workflow itself needs the TELAIO_TOKEN secret in the Kit repo.",
-            "Giro" to "Every check still to see on the Fold, from every app on the phone, walked as one round. It asks for what can be seen the way you are holding the phone, newest builds first, then says which way to turn it. Open the app, look, come back, and say Seen, Not right (with a few words) or Later. Ten is a round, and it ends as one report to paste into Claude. Checks that need the charger, a night, a heavy day or the dark wait, and come forward when you open Officina in that moment; a heavy day is taken to be 40% battery or less between noon and nine in the evening. A line that names several shapes is ticked once it has been seen in each. Not right stays on the phone, and that check returns when a newer build is installed.",
             "Reading again" to "Officina reads the studio when you open it, and again after two minutes away. Tap the pill at the top to read it now.",
-            "The rack" to "The apps stand in one rack. The newest build comes forward to the top and the rest settle back beneath it; a build you haven't looked at carries a champagne dot.",
-            "Main or branch" to "Every build says where it came from. \"main\" is the real app. A build still on a branch says so in amber, with main's newest build beneath it, so a change that only looks finished on the phone can't pass for one that is.",
             "While it installs" to "While a build installs, everything else steps back to almost nothing: the app's name and one line of progress.",
             "Inside each bench" to "Release notes, the checklist and the emulator's pictures stay inside each app's bench until you open it. Install appears only where there is something newer than the phone has.",
             "Still to see on the Fold" to "Each repo can keep a FOLD_CHECKS.md: \"## Heading\" lines and \"- [ ] item\" lines. Tick items as you see them on the phone; share the report, or, with a token, save the ticks back to the file.",
-            "The site" to "cerniera-studio.github.io is the studio's shop window. Its list of apps, with each one's role (cornerstone or complementary), is read here too: the rack names each app's role, and each bench says whether the site has it and which build the site is offering. The site reads the newest build on main every hour. To put an app on the site, or take one off, edit content/apps.js in the site's repo.",
+            "The site" to "cerniera-studio.github.io is the studio's shop window. Its list of apps, with each one's role (cornerstone or complementary), is read here too: each bench names the app's role, and says whether the site has it and which build the site is offering. The site reads the newest build on main every hour. To put an app on the site, or take one off, edit content/apps.js in the site's repo.",
             "Collaudo" to "When Collaudo walks an app on the Fold, its bench says how each shape fared, and the lines under a Shapes heading that name only shapes the walk found clean are ticked for you (untick any by hand). Only the build that was walked is ticked. A shape clean but for findings you set aside in Collaudo is never called plainly clean: its line is ticked as \"clean, 1 set aside\", and the tick comes off if you bring the finding back. The bench also says what the walk found changed since the last build: new, gone, still there.",
         )
     }

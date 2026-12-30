@@ -36,7 +36,7 @@ for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 
   for night in no yes; do
     adb shell cmd uimode night $night; start preview
     seen=""
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
+    for i in $(seq 30); do   # past the rack, which leads the page
       seen="$(glass)"
       # The key along the foot is in view, so the board above it is on the glass
       echo "$seen" | grep -qF 'text="Ready to look at"' && break
@@ -60,7 +60,7 @@ tap_text "Not right"; sleep 3; adb exec-out screencap -p > shot-commessa-notrigh
 start noted; tap_text "Copy"; sleep 2; see "the message" "Copied. Now paste it"
 start add; adb shell input text "clipped"; sleep 1; see "the words" "clipped"
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 3
-start empty; for i in 1 2 3 4 5 6; do glass | grep -qF 'text="Ready to look at"' && break; adb shell input swipe 400 1500 400 900 700; sleep 2; done
+start empty; for i in $(seq 30); do glass | grep -qF 'text="Ready to look at"' && break; adb shell input swipe 400 1500 400 900 700; sleep 2; done
 see "the empty board" "Nothing on the list" "Noted: no jobs"; adb exec-out screencap -p > shot-commessa-empty.png
 # Held icon, on a phone that has read nothing yet
 adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity --es job new >/dev/null; sleep 6; see "the icon's shortcut" "A new job" "What should change?"; adb exec-out screencap -p > shot-commessa-shortcut.png

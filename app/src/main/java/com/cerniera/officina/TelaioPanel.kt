@@ -177,7 +177,9 @@ class TelaioPanel(c: Context, all: List<Telaio.Place>, first: String, columns: I
         apps.chunked(columns).forEach { some ->
             addView(LinearLayout(c).apply {
                 some.forEach { addView(cell(it, tapped), LayoutParams(0, -1, 1f)) }
-                repeat(columns - some.size) { addView(View(c), LayoutParams(0, 1, 1f)) }
+                // As tall as the lamps beside them: at a fixed 1 px they made the whole row 1 px, and a last row
+                // that wasn't full (Sveglia's, from the 13th app) was squashed out of sight (30 Dec 2026)
+                repeat(columns - some.size) { addView(android.widget.Space(c), LayoutParams(0, -1, 1f)) }
             }, LayoutParams(-1, -2))
         }
         addView(rule(), LayoutParams(-1, c.px(1)).apply { setMargins(c.px(8), c.px(6), c.px(8), c.px(8)) })

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The four shapes of the phone. The Fold's glass in dp: cover 411 x 960, main 859 x 896. The
 # emulator can't go past 1920 px, so densities are lowered to keep the dp. Landscape is the same
-# glass turned (user_rotation). In each shape the Workshop and its first stage must start in view
-# (1 Dec 2026: the Workshop now stands above the rack, so the rack itself may begin below the fold).
+# glass turned (user_rotation). In each shape Giro, at the head of the rack, must start in view
+# (30 Dec 2026: the rack leads the page; rack.sh looks at the rack itself).
 PKG=com.cerniera.officina
 
 adb shell settings put system accelerometer_rotation 0
+adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow   # as on the Fold, where the Access card is gone
 
 shape() { adb shell wm density "$2"; adb shell wm size "$1"; adb shell settings put system user_rotation "$3"; sleep 3; }
 
@@ -23,7 +24,7 @@ except Exception:
     print(f"::error::{name}: no layout recorded"); sys.exit(0)
 vw, vh = d["view"]; il, it, ir, ib = d["insets"]; ox, oy = d["origin"]
 bad, seen = [], []
-for k in ("first-stage",):
+for k in ("giro",):
     if k not in d["parts"]: bad.append(f"{k} not laid out"); continue
     l, t, r, b = d["parts"][k]
     l -= ox; r -= ox; t -= oy; b -= oy

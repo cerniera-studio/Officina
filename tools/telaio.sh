@@ -15,7 +15,7 @@ for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 
   for night in no yes; do
     adb shell cmd uimode night $night; start preview
     seen=""
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
+    for i in $(seq 30); do   # past the rack, which leads the page
       seen="$seen$(glass)"
       echo "$seen" | grep -qF "Needs a look" && break
       adb shell input swipe "$5" "$6" "$5" "$7" 600; sleep 2
@@ -24,6 +24,13 @@ for s in "cover-portrait 823x1920 320 0 400 1500 900" "cover-landscape 823x1920 
     for w in "Solco needs a look" "The new Kit's journey" "Solco: Its tests failed" "Fold Taskbar: Being updated" "Riserva: Due from" "Stemma: Has the newest Kit" "Waiting its turn"; do
       echo "$seen" | grep -qF "$w" || bad "$1, night $night: \"$w\" never came into view"
     done
+    # Every lamp's own row, the last one included, which isn't full: Sveglia's was once a sliver (30 Dec 2026)
+    echo "$seen" | python3 -c "
+import re, sys
+tall = {}
+for m in re.finditer(r'content-desc=\"(Abaco|Cielo|Schedario|Stemma|Sveglia): [^\"]*\"[^>]*?bounds=\"\[\d+,(\d+)\]\[\d+,(\d+)\]\"', sys.stdin.read()): tall[m[1]] = max(tall.get(m[1], 0), int(m[3]) - int(m[2]))
+short = {k: tall.get(k, 0) for k in ('Abaco', 'Cielo', 'Schedario', 'Stemma', 'Sveglia') if tall.get(k, 0) < 47 * $3 / 160}
+sys.exit(f'lamps cut short: {short}' if short else 0)" || bad "$1, night $night: a lamp is cut short"
   done
   adb shell cmd uimode night no; start sheet; adb exec-out screencap -p > "shot-telaio-sheet-$1.png"
   seen="$(glass)"
