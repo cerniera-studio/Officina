@@ -184,6 +184,10 @@ object Telaio {
     fun together(places: List<Place>): Stand =
         listOf(Stand.STUCK, Stand.MOVING, Stand.WAITING, Stand.OK).firstOrNull { s -> places.any { it.stand == s } } ?: Stand.UNREAD
 
+    /** Nothing updating, waiting or stuck, and nothing in the way: the page then gives Telaio one line, not its lamps (30 Dec 2026). */
+    fun settled(places: List<Place>, paused: Boolean, problem: String?): Boolean =
+        !paused && problem == null && places.none { it.stand == Stand.MOVING || it.stand == Stand.WAITING || it.stand == Stand.STUCK }
+
     /** The answer in a few words, then whether anything is asked of him. */
     fun headline(places: List<Place>, paused: Boolean, problem: String?, now: Long,
                  zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Pair<String, String> {

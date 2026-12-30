@@ -14,6 +14,7 @@ object TelaioDemo {
             at("Cielo", Telaio.Stand.OK, "Has the newest Kit"), at("Fold Widgets", Telaio.Stand.OK, "Has the newest Kit"),
             at("Sveglia", Telaio.Stand.OK, "Has the newest Kit"), at("Abaco", Telaio.Stand.OK, "Has the newest Kit"),
             at("Stemma", Telaio.Stand.OK, "Has the newest Kit"), at("Officina", Telaio.Stand.OK, "Has the newest Kit"),
+            at("Schedario", Telaio.Stand.OK, "Has the newest Kit"),
             at("Nastro", Telaio.Stand.OFF, "Has its own parts, so Kit changes don't touch it"))
     }
 }
