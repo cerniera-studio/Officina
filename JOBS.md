@@ -22,6 +22,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 23** (for Schedario; feature; noted 2026-12-31): The look and the home screen, rethought to the standard of the family's best: clearer and more fluid, folder names and sizes that look made rather than an afterthought, and a lower half whose purpose is understood at a glance
 - **Job 24** (for Schedario; feature; noted 2026-12-31): Choosing several files or folders at once, easy to find and quick to do
 - **Job 25** (for Schedario; feature; noted 2026-12-31): Bulk rename: many files in one go, with the new names shown before anything changes
+- **Job 26** (for Schedario; feature; noted 2026-12-31): Volume and brightness controls while viewing, watching or listening
 
 ## Closed
 
