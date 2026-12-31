@@ -24,6 +24,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 26** (for Schedario; feature; noted 2026-12-31): Volume and brightness controls while viewing, watching or listening
 - **Job 27** (for Schedario; tweak; noted 2026-12-31): The bin keeps its own place but looks modern and finely made, not dated
 - **Job 28** (for Fold Motion; feature; noted 2026-12-31): Ritorno, the return. The close finishes on a locked cover too: the light that drained into the hinge crosses the lock screen, through the access already given for Chiavistello. Diagnostics counts how often the cover locks on a fold
+- **Job 29** (for Fold Taskbar; feature; noted 2026-12-31): Open above the bar, a trial. Hold an app, choose it, and the app opens in a window that stops just short of the bar, so nothing sits under it. If Samsung's title strip or the resizing spoils it, it goes, and the bar keeps moving aside as it does today
 
 ## Closed
 
