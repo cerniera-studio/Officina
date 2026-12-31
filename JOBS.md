@@ -23,6 +23,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 24** (for Schedario; feature; noted 2026-12-31): Choosing several files or folders at once, easy to find and quick to do
 - **Job 25** (for Schedario; feature; noted 2026-12-31): Bulk rename: many files in one go, with the new names shown before anything changes
 - **Job 26** (for Schedario; feature; noted 2026-12-31): Volume and brightness controls while viewing, watching or listening
+- **Job 27** (for Schedario; tweak; noted 2026-12-31): The bin keeps its own place but looks modern and finely made, not dated
 
 ## Closed
 
