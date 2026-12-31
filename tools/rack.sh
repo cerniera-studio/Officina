@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The page led by the rack (Job 22, 30 Dec 2026), with fifteen demonstration apps on the phone: in every shape of
-# the Fold, day and night, Giro and the first app start in view, the sections stand in their order, every quiet app
+# the Fold, day and night, the first app starts in view and Giro follows the rack, the sections stand in their order, every quiet app
 # is one line of its own and tall enough to tap, and Telaio is a single line.
 PKG=com.cerniera.officina
 source tools/emu.sh

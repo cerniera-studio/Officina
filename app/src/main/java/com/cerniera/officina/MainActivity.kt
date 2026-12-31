@@ -48,7 +48,11 @@ data class Bench(val repo: String, val title: String, val appId: String?, val re
                  val kit: String? = null, val kitKnown: Boolean = false,
                  /** Avaria: how long main has been rosso and what is wrong, null while it isn't. */
                  val streak: Streak? = null, val fault: MainFault? = null) {
-    val newest get() = releases.firstOrNull()
+    /**
+     * The newest build that is anyone's work. Telaio tries each Kit update on a branch of its own, which joins main
+     * by itself or is held (and then says so): its trial builds are not news, nor anything to install (31 Dec 2026).
+     */
+    val newest get() = Rack.newest(releases) { it.branch } ?: releases.firstOrNull()
     val onMain get() = releases.firstOrNull { !it.prerelease }
 }
 
@@ -456,11 +460,11 @@ class MainActivity : Activity() {
             words.setSpan(android.text.style.ForegroundColorSpan(Kit.CHAMPAGNE), 0, line.indexOf(':').coerceAtLeast(0), android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             screen.add(text(words, 13.5f, Kit.MUTED).apply { setPadding(px(4), 0, px(4), px(10)) })
         }
-        // Giro at its head: the checks waiting on him, from every app
-        val round = Card(this).apply { row(giroRow()) }
-        screen.add(round)
+        // The apps lead: their state and builds matter more than Giro, which follows them (31 Dec 2026)
         val rack = rack()
-        screen.add(rack, px(10))
+        screen.add(rack)
+        val round = Card(this).apply { row(giroRow()) }
+        screen.add(round, px(10))
         (error ?: if (GitHub.limited) "GitHub's hourly limit is spent, so this is the list as last read. It resets at " +
             java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(GitHub.limitedUntil)) + "; a token raises the limit (Settings, below)." else null)
             ?.let { screen.add(text(it, 13.5f, Kit.WARN).apply { setPadding(px(4), px(10), px(4), 0) }) }
@@ -865,7 +869,7 @@ class MainActivity : Activity() {
 
     // ---- Giro: every open check, walked as one round (19 Dec 2026) ----------------------------------
 
-    /** "Giro · 129 to see": the one row the round begins from, at the head of the rack. */
+    /** "Giro · 129 to see": the one row the round begins from, beneath the rack. */
     private fun giroRow(): Row {
         if (shown().isEmpty()) return Row(this, "Giro", if (loading) "Reading the studio…" else "Nothing read yet")
         val desk = GiroDesk(); val store = desk.store
@@ -932,7 +936,7 @@ class MainActivity : Activity() {
         override fun open(stop: Stop) {
             if (giroDemo) return
             val b = benches.firstOrNull { it.repo == stop.repo } ?: return
-            // Officina's own checks are in Officina: the round waits behind its row above the rack
+            // Officina's own checks are in Officina: the round waits behind its row beneath the rack
             if (b.appId == packageName) { leaveGiro(); return }
             val i = b.appId?.let { packageManager.getLaunchIntentForPackage(it) }
             if (i == null) toastLine("${b.title} has no page to open") else runCatching { startActivity(i) }.onFailure { toastLine("${b.title} couldn't be opened") }
@@ -1866,9 +1870,9 @@ class MainActivity : Activity() {
 
         val NOTES = listOf(
             "The rack" to "Every app in one rack, first on the page. An app with something to say stands at the top in full: a failed build first, then a build to install, one still on a branch, or a Kit update held back. The rest take a line each: the lamp, the name, the build and how many checks are left to see. All of those are on main, with that same build on your phone. Within each part the newest build comes first, and a build you haven't looked at carries a champagne dot. Tap any app for its bench.",
-            "Main or branch" to "\"main\" is the real app, and every app on a single line in the rack is on it. A build still on a branch says so in amber, with main's newest build beneath it, so a change that only looks finished on the phone can't pass for one that is.",
+            "Main or branch" to "\"main\" is the real app, and every app on a single line in the rack is on it. A build still on a branch says so in amber, with main's newest build beneath it, so a change that only looks finished on the phone can't pass for one that is. The builds Telaio makes to try a Kit update are left out: they join main by themselves once they pass, and the rack shows main's build then.",
             "The lamps" to "Each lamp on the rack reads one thing: the app's Build APK on main. Green passed, amber running, rosso failed. A branch, or any other job on GitHub, never lights it. When it is rosso the app's bench opens with the fault: which check failed and its first error, since when, whether the same check passed on the same code in another build (then it may be flaky), and what Tagliando is doing about it. Copy for Claude puts all of it in one message. A build GitHub refused to start is said to be that, not a failed test.",
-            "Giro" to "At the head of the rack: every check still to see on the Fold, from every app on the phone, walked as one round. It asks for what can be seen the way you are holding the phone, newest builds first, then says which way to turn it. Open the app, look, come back, and say Seen, Not right (with a few words) or Later. Ten is a round, and it ends as one report to paste into Claude. Checks that need the charger, a night, a heavy day or the dark wait, and come forward when you open Officina in that moment; a heavy day is taken to be 40% battery or less between noon and nine in the evening. A line that names several shapes is ticked once it has been seen in each. Not right stays on the phone, and that check returns when a newer build is installed.",
+            "Giro" to "Beneath the rack: every check still to see on the Fold, from every app on the phone, walked as one round. It asks for what can be seen the way you are holding the phone, newest builds first, then says which way to turn it. Open the app, look, come back, and say Seen, Not right (with a few words) or Later. Ten is a round, and it ends as one report to paste into Claude. Checks that need the charger, a night, a heavy day or the dark wait, and come forward when you open Officina in that moment; a heavy day is taken to be 40% battery or less between noon and nine in the evening. A line that names several shapes is ticked once it has been seen in each. Not right stays on the phone, and that check returns when a newer build is installed.",
             "Commessa" to "Every tweak or feature you've decided on for an app that already exists, one card to a job. Add one here, on an app's bench or by holding Officina's icon, or ask for it in any chat. Noted means nothing has begun: open it for the message that starts the work in Claude, or copy all of one app's jobs at once so they arrive in one build. It moves to In hand once a branch or a pull request names the job, and to On your Fold once it is on the app's main; you never move a card yourself. When the build is on your phone, look, then say Seen, which closes it, or Not right with a few words, which sends it back to Noted. Ivory cards are tweaks, champagne ones features, a rosso corner means one has been sent back, and a green lamp that its build is on your phone. The list is JOBS.md in Officina's repo and is public, so leave out client names. Saving needs the token with Contents write. Ideas you're undecided on stay in the holding basket.",
             "Telaio" to "The Kit is the set of parts every app shares. When it improves, the new version goes to Collaudo first, then to each other app a day after Collaudo has had it; a newer version arriving meanwhile doesn't start that day again. While every app has the newest Kit, Telaio is one line; tap it for the list. It opens out to its lamps when an app is updating, waiting or stuck. Green has the newest Kit, amber is being updated now, unlit is waiting its turn, rosso needs a look. Only rosso asks anything of you. Tap the words above the lamps for the list, for Bring all up now (it skips the wait, never the tests), and for Pause. Tap an app's lamp for its bench, where the exact Kit commit is. Each update moves only the app's Kit pin, on a branch named telaio-kit-…, and joins main once the app's own build and tests pass there; if they fail, the update is held and main is untouched. The times are the earliest: GitHub starts the check when it has room, which can be a few hours later. Bring up and Pause need the token with Actions: Read and write; the workflow itself needs the TELAIO_TOKEN secret in the Kit repo.",
             "The Workshop" to "Where every app stands, worked out for you: Building while its newest build is on a branch or a pull request is open, Polish once it is on main with lines still to see on the Fold, Shipped when nothing is left to see. Waiting to start is the ideas you sent into development that no work names yet. The Holding basket is the undecided ideas, kept in BASKET.md in Officina's repo. Tap a stage to see each app and why it is there. The Bottega board on GitHub is moved by the same rules.",

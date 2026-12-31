@@ -6,11 +6,12 @@ bad = []
 try:
     d = json.load(open("rack-layout.json"))
     p = d["parts"]; vw, vh = d["view"]; ib = d["insets"][3]; ox, oy = d["origin"]
-    # Everything he asked for first is on the glass at rest. The turned cover is short, so there Giro is and the first app may be cut
-    for k in ["giro"] + ([] if shape == "cover-landscape" else ["first-app"]):
+    # The first app is on the glass at rest: whole, or on the turned cover, which is short, its name and build at least
+    for k in ["first-app"]:
         l, t, r, b = p[k]
+        if shape == "cover-landscape": b = min(b, t + int(60 * dp))
         if l - ox < 0 or t - oy < 0 or r - ox > vw or b - oy > vh - ib: bad.append(f"{k} at {p[k]} leaves the view {vw}x{vh}")
-    order = ["giro", "rack", "commessa", "telaio", "workshop"]
+    order = ["rack", "giro", "commessa", "telaio", "workshop"]
     tops = [p[k][1] for k in order]
     if tops != sorted(tops): bad.append(f"out of order: {dict(zip(order, tops))}")
     if p["telaio"][3] - p["telaio"][1] > 90 * dp: bad.append("Telaio isn't one line")

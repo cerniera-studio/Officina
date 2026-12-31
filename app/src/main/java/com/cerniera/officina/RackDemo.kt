@@ -2,7 +2,7 @@ package com.cerniera.officina
 
 /**
  * A full rack for the emulator, where no Cerniera app is installed: the studio as it stood on 30 Dec 2026, with
- * one app rosso, two on a branch and one to update. `--es rack preview`, or `quiet` with nothing to say. Kept nowhere.
+ * one app rosso, two on a branch and one to update, and Telaio trying a Kit update in three of the others. `--es rack preview`, or `quiet` with nothing to say. Kept nowhere.
  */
 object RackDemo {
     private data class One(val title: String, val build: Long, val left: Int, val branch: String? = null, val have: Long = build, val rosso: Boolean = false)
@@ -27,9 +27,11 @@ object RackDemo {
                 Asset("Esempio.apk", "https://example.invalid/Esempio.apk", 1), emptyList(), "")
             val releases = if (o.branch != null) listOf(rel(o.build, o.branch, at), rel(o.have, null, at - 20 * hour)) else listOf(rel(o.build, null, at))
             val main = if (o.branch != null) o.have else o.build
+            // Telaio's trial build, newer than anything else: it must not show (31 Dec 2026)
+            val trial = if (o.title in setOf("Nodo", "Fold Taskbar", "Schedario")) listOf(rel(o.build + 1, Telaio.PREFIX + "30f0152", now - 300_000L)) else emptyList()
             val run = BuildRun(-main, main, 1, "main", "completed", if (o.rosso) "failure" else "success", at, "https://github.com/${GitHub.ORG}", "2e58850", "346562d")
             val lines = (1..o.left).joinToString("\n", "## A demonstration\n") { "- [ ] Demonstration check $it" }
-            Bench(repo(o.title), o.title, null, releases, run, ChecksFile(lines, ""), false,
+            Bench(repo(o.title), o.title, null, trial + releases, run, ChecksFile(lines, ""), false,
                 streak = if (o.rosso) Streak(at, 1, o.build - 1, open = false) else null,
                 fault = if (o.rosso) MainFault("Emulator walk", "Run on emulator", "A demonstration fault", twin = Twin.None) else null)
         }

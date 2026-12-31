@@ -8,10 +8,13 @@ package com.cerniera.officina
 object Rack {
     /**
      * Nothing to say: its newest build is on main, that same build is on the phone, main's build hasn't
-     * failed and the Kit isn't held. Checks still to see don't count: Giro, above, already gathers those.
+     * failed and the Kit isn't held. Checks still to see don't count: Giro, beneath, already gathers those.
      */
     fun quiet(newest: Long?, onBranch: Boolean, have: Long?, rosso: Boolean, kitHeld: Boolean): Boolean =
         newest != null && have == newest && !onBranch && !rosso && !kitHeld
+
+    /** The newest of [builds] (newest first) that isn't one of Telaio's trials of a Kit update; null when they all are. */
+    fun <T> newest(builds: List<T>, branch: (T) -> String?): T? = builds.firstOrNull { branch(it)?.startsWith(Telaio.PREFIX) != true }
 
     /** Failed builds first, then the others with something to say, then the quiet ones; each keeps its order (newest first). */
     fun <T> order(all: List<T>, rosso: (T) -> Boolean, quiet: (T) -> Boolean): List<T> =

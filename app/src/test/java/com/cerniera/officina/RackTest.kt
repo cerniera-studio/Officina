@@ -23,6 +23,13 @@ class RackTest {
             Rack.order(all, { it == "Cielo" }, { it == "Abaco" || it == "Solco" }))
     }
 
+    @Test fun telaiosTrialsAreNotNews() {
+        val b = { x: Pair<Int, String?> -> x.second }
+        assertEquals(172, Rack.newest(listOf(175 to "telaio-kit-30f0152", 172 to null), b)?.first)
+        assertEquals("a branch of anyone's work still shows", 93, Rack.newest(listOf(94 to "telaio-kit-30f0152", 93 to "trasferta", 91 to null), b)?.first)
+        assertEquals(null, Rack.newest(listOf(175 to "telaio-kit-30f0152"), b))
+    }
+
     @Test fun words() {
         assertEquals("Build 64", Rack.line(64, 0))
         assertEquals("Build 64", Rack.line(64, null))
