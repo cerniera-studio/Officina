@@ -18,6 +18,9 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 - **Eco** (added 2026-12-30; for Sveglia): an echo: a small Galaxy Watch app holds Sveglia's next alarm, so the wrist rings or taps too; Samsung Clock did this and Sveglia lost it, because a Galaxy Watch doesn't pick up another app's alarm; it assumes the watch is worn in bed, which isn't confirmed
 - **Ritorno** (added 2026-12-30; for Fold Motion): the return: the close finishes on a locked cover too; today the code skips it and logs "Cover locked"; it uses the lock-screen access approved for Chiavistello, and one day of Fold Motion's log will show how often the cover locks on fold
 - **Interdetto** (added 2026-12-30; for Indagine): barred: checks directors and owners against Companies House's register of disqualified directors, mainly for a banned person who keeps control as owner while someone else sits on the board; unlike the sanctions and HMRC checks it sends names to Companies House, because there is no full file to download; the gap is based on the project notes only, as Indagine's private repo couldn't be read, so check the code first
+- **Quiete** (added 2026-12-31; for Solco): stillness: when Battery Saver is on, or Riserva's reserve lamp lights, the wallpaper goes still; a search of every Cerniera repo found no Battery Saver handling anywhere
+- **Spiegato** (added 2026-12-31; for Nodo): unfolded: a knot can wait for the next time you open the Fold, after it has been folded for a while; Fold Taskbar already hears every unfold and already tells Nodo when an app opens
+- **Annota** (added 2026-12-31; for Fold Widgets): note it down: the agenda widget gets a way to add an event, so it can fully replace Samsung's calendar widget; Fold Widgets has no add-event code today
 
 ## Left the basket
 
