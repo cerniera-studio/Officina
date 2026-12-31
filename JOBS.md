@@ -23,6 +23,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 25** (for Schedario; feature; noted 2026-12-31): Bulk rename: many files in one go, with the new names shown before anything changes
 - **Job 26** (for Schedario; feature; noted 2026-12-31): Volume and brightness controls while viewing, watching or listening
 - **Job 27** (for Schedario; tweak; noted 2026-12-31): The bin keeps its own place but looks modern and finely made, not dated
+- **Job 28** (for Fold Motion; feature; noted 2026-12-31): Ritorno, the return. The close finishes on a locked cover too: the light that drained into the hinge crosses the lock screen, through the access already given for Chiavistello. Diagnostics counts how often the cover locks on a fold
 
 ## Closed
 
