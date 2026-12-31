@@ -19,7 +19,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 ## Open
 
 - **Job 8** (for Fold Motion; tweak; noted 2026-12-27; back 2026-12-29T00:11:40Z from build 189): The page sometimes shows for a moment before the opening plays. The main screen should be black from its first instant, on every style. Not right in build 189: Still see some of the content before the animation
-- **Job 22** (for Officina; tweak; noted 2026-12-30): The page in the order it is needed: the rack first with Giro at its head, then Commessa, Telaio, the Workshop and Settings. On the rack, apps that need something keep their full detail at the top and the rest take one line each (lamp, name, build, checks left). Telaio is one line while every app is up to date, and opens out when one is updating, waiting or stuck. Sveglia's lamp, squashed out of sight on Telaio's last row, shows again
+- **Job 22** (for Officina; tweak; noted 2026-12-30; back 2026-12-31T01:04:26Z from build 110): The page in the order it is needed: the rack first with Giro at its head, then Commessa, Telaio, the Workshop and Settings. On the rack, apps that need something keep their full detail at the top and the rest take one line each (lamp, name, build, checks left). Telaio is one line while every app is up to date, and opens out when one is updating, waiting or stuck. Sveglia's lamp, squashed out of sight on Telaio's last row, shows again. Not right in build 110: Giro itself shouldn't be at the head of the Rack. The apps should be at the top, followed but Giro
 
 ## Closed
 
