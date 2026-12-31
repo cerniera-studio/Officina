@@ -80,7 +80,7 @@ adb shell run-as $PKG cat shared_prefs/officina_giro_demo.xml | grep -q "lipped"
 # Back leaves the round for the rack, and only then Officina
 adb shell input keyevent KEYCODE_BACK; sleep 3
 has "THE RACK" "Back didn't return from the round to Officina"
-adb exec-out screencap -p > shot-giro-row.png
+reach "Giro"; adb exec-out screencap -p > shot-giro-row.png
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell dumpsys window | grep mCurrentFocus | grep -q $PKG && bad "Back on the rack didn't leave Officina"
 

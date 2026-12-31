@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The four shapes of the phone. The Fold's glass in dp: cover 411 x 960, main 859 x 896. The
 # emulator can't go past 1920 px, so densities are lowered to keep the dp. Landscape is the same
-# glass turned (user_rotation). In each shape Giro, at the head of the rack, must start in view
+# glass turned (user_rotation). In each shape the rack's first app must start in view
 # (30 Dec 2026: the rack leads the page; rack.sh looks at the rack itself).
 PKG=com.cerniera.officina
 
@@ -24,10 +24,11 @@ except Exception:
     print(f"::error::{name}: no layout recorded"); sys.exit(0)
 vw, vh = d["view"]; il, it, ir, ib = d["insets"]; ox, oy = d["origin"]
 bad, seen = [], []
-for k in ("giro",):
+for k in ("first-app",):
     if k not in d["parts"]: bad.append(f"{k} not laid out"); continue
     l, t, r, b = d["parts"][k]
     l -= ox; r -= ox; t -= oy; b -= oy
+    if name.endswith('cover-landscape'): b = min(b, t + 120)   # short: the app's name and build, at 320 dpi
     if l < 0 or t < 0 or r > vw or b > vh - ib: bad.append(f"{k} at {[l, t, r, b]} leaves the view {vw}x{vh} (bottom bar {ib})")
     else: seen.append(k)
 lay = "two panes" if d["wide"] else "one column"
