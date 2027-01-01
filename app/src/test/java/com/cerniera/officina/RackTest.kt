@@ -14,6 +14,7 @@ class RackTest {
         assertFalse("still on a branch, even installed", Rack.quiet(93, true, 93, false, false))
         assertFalse("main failed", Rack.quiet(64, false, 64, true, false))
         assertFalse("its Kit update is held", Rack.quiet(64, false, 64, false, true))
+        assertFalse("it closed when it shouldn't have", Rack.quiet(64, false, 64, false, false, closed = true))
         assertFalse("a build with no number", Rack.quiet(null, false, null, false, false))
     }
 
@@ -21,6 +22,11 @@ class RackTest {
         val all = listOf("Abaco", "Riserva", "Fold Widgets", "Cielo", "Solco")
         assertEquals(listOf("Cielo", "Riserva", "Fold Widgets", "Abaco", "Solco"),
             Rack.order(all, { it == "Cielo" }, { it == "Abaco" || it == "Solco" }))
+    }
+
+    @Test fun whatClosedWhenItShouldNotHaveFollowsAFailedBuild() {
+        val all = listOf("Abaco", "Riserva", "Nodo", "Cielo")
+        assertEquals(listOf("Cielo", "Nodo", "Riserva", "Abaco"), Rack.order(all, { it == "Cielo" }, { it == "Abaco" }, { it == "Nodo" }))
     }
 
     @Test fun telaiosTrialsAreNotNews() {

@@ -21,6 +21,14 @@ Things the emulator can't show, checked by hand on the Galaxy Z Fold 8 Ultra.
 - [x] Copy for Claude pastes into Claude as one message
 - [x] The morning line names an app held back because its main is rosso <!-- giro: night -->
 
+## Scatola nera
+
+- [ ] Each app that has the new Kit says "Scatola nera" on its bench: nothing recorded, or how it last closed
+- [ ] An app that crashed or froze in the last seven days stands near the top of the rack with a line in amber, and its bench says what happened and why
+- [ ] Copy for Claude pastes into Claude as one message, with the trace
+- [ ] Put away takes it off the rack, and Show on its bench brings it back
+- [ ] Opening Officina doesn't wake or disturb anything you can see: no music stops, no widget flickers, no bar moves
+
 ## The Workshop
 
 - [x] The four stages each name the right apps (Cielo under Building while its newest build is on a branch)

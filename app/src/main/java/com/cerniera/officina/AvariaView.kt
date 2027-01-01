@@ -69,7 +69,7 @@ fun Context.avariaBlock(
 }
 
 /** A build and its number never part at the end of a line. */
-private fun joined(s: String) = s.replace(Regex("(?i)(build) (?=\\d)"), "$1\u00a0")
+internal fun joined(s: String) = s.replace(Regex("(?i)(build) (?=\\d)"), "$1\u00a0")
 
 private const val ROSSO_LENS = 0xFFE5242F.toInt()
 

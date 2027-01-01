@@ -84,6 +84,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Run on emulator
+        env:
+          GH_TOKEN: ${{ github.token }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -101,6 +103,7 @@ jobs:
             shot-*.png
             shapes.txt
             app-log.txt
+            scatola-records.txt
 
       - name: Attach screenshots to the release
         if: always()
@@ -134,6 +137,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Open on Android 16
+        env:
+          GH_TOKEN: ${{ github.token }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -144,6 +149,7 @@ jobs:
           script: |
             bash .github/android16.sh
             bash tools/keys.sh a16-
+            bash tools/scatola.sh real a16-
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -152,3 +158,4 @@ jobs:
           path: |
             a16-*.png
             android16*.txt
+            scatola-records.txt

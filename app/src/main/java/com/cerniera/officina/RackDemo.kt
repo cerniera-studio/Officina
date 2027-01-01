@@ -15,7 +15,7 @@ object RackDemo {
         One("Cielo", 150, 2, rosso = !quiet), One("Solco", 141, 10), if (quiet) One("Dorso", 166, 4) else One("Dorso", 166, 4, have = 165),
         One("Nodo", 172, 0), One("Collaudo", 96, 11), One("Sveglia", 115, 16), One("Stemma", 20, 0), One("Nastro", 149, 0))
 
-    private fun repo(title: String) = "esempio-" + title.lowercase().replace(' ', '-')
+    fun repo(title: String) = "esempio-" + title.lowercase().replace(' ', '-')
 
     fun installed(repo: String, quiet: Boolean): Long? = all(quiet).firstOrNull { repo(it.title) == repo }?.have
 
