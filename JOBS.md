@@ -21,7 +21,6 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 24** (for Schedario; feature; noted 2026-12-31): Choosing several files or folders at once, easy to find and quick to do
 - **Job 25** (for Schedario; feature; noted 2026-12-31): Bulk rename: many files in one go, with the new names shown before anything changes
 - **Job 26** (for Schedario; feature; noted 2026-12-31): Volume and brightness controls while viewing, watching or listening
-- **Job 27** (for Schedario; tweak; noted 2026-12-31): The bin keeps its own place but looks modern and finely made, not dated
 - **Job 28** (for Fold Motion; feature; noted 2026-12-31): Ritorno, the return. The close finishes on a locked cover too: the light that drained into the hinge crosses the lock screen, through the access already given for Chiavistello. Diagnostics counts how often the cover locks on a fold
 - **Job 29** (for Fold Taskbar; feature; noted 2026-12-31): Open above the bar, a trial. Hold an app, choose it, and the app opens in a window that stops just short of the bar, so nothing sits under it. If Samsung's title strip or the resizing spoils it, it goes, and the bar keeps moving aside as it does today
 - **Job 30** (for Fold Taskbar; tweak; noted 2027-01-01): Undo in the hold menus. Unpin, Remove from recents and Remove pair stand apart below a line, and for a few seconds after, a small plaque beside the bar puts the thing back exactly where it was. With it: the bar no longer hides for a keyboard that has already gone
@@ -32,6 +31,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 Newest first.
 
+- **Job 27** (for Schedario; tweak; noted 2026-12-31; seen 2027-01-01 in build 43): The bin keeps its own place but looks modern and finely made, not dated
 - **Job 23** (for Schedario; feature; noted 2026-12-31; seen 2027-01-01 in build 43): The look and the home screen, rethought to the standard of the family's best: clearer and more fluid, folder names and sizes that look made rather than an afterthought, and a lower half whose purpose is understood at a glance
 - **Job 22** (for Officina; tweak; noted 2026-12-30; back 2026-12-31T01:04:26Z from build 110; seen 2026-12-31 in build 112): The page in the order it is needed: the rack first with Giro at its head, then Commessa, Telaio, the Workshop and Settings. On the rack, apps that need something keep their full detail at the top and the rest take one line each (lamp, name, build, checks left). Telaio is one line while every app is up to date, and opens out when one is updating, waiting or stuck. Sveglia's lamp, squashed out of sight on Telaio's last row, shows again. Not right in build 110: Giro itself shouldn't be at the head of the Rack. The apps should be at the top, followed by Giro
 - **Job 8** (for Fold Motion; tweak; noted 2026-12-27; back 2026-12-29T00:11:40Z from build 189; dropped 2026-12-31): The page sometimes shows for a moment before the opening plays. The main screen should be black from its first instant, on every style. Not right in build 189: Still see some of the content before the animation
