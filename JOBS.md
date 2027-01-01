@@ -32,6 +32,9 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 39** (for Fold Taskbar; feature; noted 2027-01-01): Isola, an island, a trial. On the cover screen, where the bar never goes, a call, directions or music hang round the camera as one sheet of black glass with a wave of broken tile along its foot. The tile is the gauge: how much of the track is behind you, or how near the next turn is. Nothing live, and it isn't there
 - **Job 40** (for Nastro; fix; noted 2027-01-01): The gapless test sometimes turns main red for no real reason, when the test emulator drops sound just as one track runs into the next. It listens to the join again before it fails
 - **Job 41** (for Indagine; feature; noted 2027-01-01): Ramo, a branch. A company file shows the UK companies this company controls, as well as those that control it, from Companies House's free list of every person with significant control, matched on the phone. A group can then be walked down as well as up
+- **Job 42** (for Indagine; feature; noted 2027-01-01): Insegna opens the client's website inside Indagine, from the sign, a button and every page it read. Keep screenshot saves each one to the company file with its address, time and hash, and the client report prints them. Open in browser stays for a site that refuses
+- **Job 43** (for Indagine; tweak; noted 2027-01-01): Screen space used well on every page with two columns, in all four shapes: no column left empty beside a long one, Insegna first
+- **Job 44** (for Indagine; feature; noted 2027-01-01): Light, dark or as the phone is set, chosen in Settings. Today it only follows the phone
 
 ## Closed
 
