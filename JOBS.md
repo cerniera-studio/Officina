@@ -35,6 +35,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 42** (for Indagine; feature; noted 2027-01-01): Insegna opens the client's website inside Indagine, from the sign, a button and every page it read. Keep screenshot saves each one to the company file with its address, time and hash, and the client report prints them. Open in browser stays for a site that refuses
 - **Job 43** (for Indagine; tweak; noted 2027-01-01): Screen space used well on every page with two columns, in all four shapes: no column left empty beside a long one, Insegna first
 - **Job 44** (for Indagine; feature; noted 2027-01-01): Light, dark or as the phone is set, chosen in Settings. Today it only follows the phone
+- **Job 45** (for Riserva; tweak; noted 2027-01-01): Enough charge means enough to last to the next usual charge, on both screens and with the screen off. It was the main-screen time between two charges, which came to 12 minutes
 
 ## Closed
 
