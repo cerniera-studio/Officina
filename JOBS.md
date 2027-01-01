@@ -26,6 +26,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 33** (for Schedario; feature; noted 2027-01-01): Home's wave stops repeating the folders above it. It shows when the phone filled up instead, a swell for each month at its true size, and a tap opens that month's files. Its pill frame goes, and the percentages move onto the folders
 - **Job 34** (for Riserva; tweak; noted 2027-01-01): Trips in plain words. Settings shows the next trip in order (when to leave, when it starts and ends, when you're home), with the drives and the charge at each step, and says whether that is enough
 - **Job 35** (for Indagine; feature; noted 2027-01-01): Insegna, a shop sign. Give a company file the client's website once and it is read as evidence the business is real: when the domain was registered, how long the site has been on the web, and whether its footer shows this company's number or another's
+- **Job 36** (for Schedario; feature; noted 2027-01-01): Make room moves into the side rail in place of Storage, and its page becomes only about freeing space, adapted from and improving on Samsung's Manage storage: a panel for each thing that could go, showing the files themselves and what each would give back
 
 ## Closed
 
