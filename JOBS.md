@@ -27,6 +27,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 29** (for Fold Taskbar; feature; noted 2026-12-31): Open above the bar, a trial. Hold an app, choose it, and the app opens in a window that stops just short of the bar, so nothing sits under it. If Samsung's title strip or the resizing spoils it, it goes, and the bar keeps moving aside as it does today
 - **Job 30** (for Fold Taskbar; tweak; noted 2027-01-01): Undo in the hold menus. Unpin, Remove from recents and Remove pair stand apart below a line, and for a few seconds after, a small plaque beside the bar puts the thing back exactly where it was. With it: the bar no longer hides for a keyboard that has already gone
 - **Job 31** (for Riserva; feature; noted 2027-01-01): Veglia, a vigil. When the phone loses far more charge than usual while folded, Riserva says so the next time you look. If you allow it, it also names the apps that kept running
+- **Job 32** (for Collaudo; feature; noted 2027-01-01): Singhiozzo, a hiccup. A walk times frames as well as checking layout, and flags any screen shape that stutters as it scrolls. A slow fold or turn into a shape is said on its own line. Each app times itself, through the Kit, for Collaudo alone
 
 ## Closed
 
