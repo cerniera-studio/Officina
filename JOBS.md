@@ -28,6 +28,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 35** (for Indagine; feature; noted 2027-01-01): Insegna, a shop sign. Give a company file the client's website once and it is read as evidence the business is real: when the domain was registered, how long the site has been on the web, and whether its footer shows this company's number or another's
 - **Job 36** (for Schedario; feature; noted 2027-01-01): Make room moves into the side rail in place of Storage, and its page becomes only about freeing space, adapted from and improving on Samsung's Manage storage: a panel for each thing that could go, showing the files themselves and what each would give back
 - **Job 37** (for Schedario; tweak; noted 2027-01-01): The gold S at the top of the main screen's side rail goes
+- **Job 38** (for Collaudo; fix; noted 2027-01-01): Cornice's home screen walk sometimes stalls on the test emulator and turns main red for no real reason. Find the cause and cure it
 
 ## Closed
 
