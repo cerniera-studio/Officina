@@ -18,7 +18,6 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 ## Open
 
-- **Job 26** (for Schedario; feature; noted 2026-12-31): Volume and brightness controls while viewing, watching or listening
 - **Job 28** (for Fold Motion; feature; noted 2026-12-31): Ritorno, the return. The close finishes on a locked cover too: the light that drained into the hinge crosses the lock screen, through the access already given for Chiavistello. Diagnostics counts how often the cover locks on a fold
 - **Job 29** (for Fold Taskbar; feature; noted 2026-12-31): Open above the bar, a trial. Hold an app, choose it, and the app opens in a window that stops just short of the bar, so nothing sits under it. If Samsung's title strip or the resizing spoils it, it goes, and the bar keeps moving aside as it does today
 - **Job 30** (for Fold Taskbar; tweak; noted 2027-01-01): Undo in the hold menus. Unpin, Remove from recents and Remove pair stand apart below a line, and for a few seconds after, a small plaque beside the bar puts the thing back exactly where it was. With it: the bar no longer hides for a keyboard that has already gone
@@ -29,6 +28,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 Newest first.
 
+- **Job 26** (for Schedario; feature; noted 2026-12-31; seen 2027-01-01 in build 43): Volume and brightness controls while viewing, watching or listening
 - **Job 25** (for Schedario; feature; noted 2026-12-31; seen 2027-01-01 in build 43): Bulk rename: many files in one go, with the new names shown before anything changes
 - **Job 24** (for Schedario; feature; noted 2026-12-31; seen 2027-01-01 in build 43): Choosing several files or folders at once, easy to find and quick to do
 - **Job 27** (for Schedario; tweak; noted 2026-12-31; seen 2027-01-01 in build 43): The bin keeps its own place but looks modern and finely made, not dated
