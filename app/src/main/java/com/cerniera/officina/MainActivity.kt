@@ -218,7 +218,7 @@ class MainActivity : Activity() {
         // Scatola nera: invented closings on the demonstration rack, one of their benches, or a real app's black box
         i?.getStringExtra("scatola")?.let { how ->
             // The emulator's own way to a real freeze; on a phone it does nothing
-            if (how == "hang") { if (android.os.Build.HARDWARE in setOf("ranchu", "goldfish")) content.postDelayed({ Thread.sleep(60_000) }, 500); return@let }
+            if (how == "hang") { if (android.os.Build.HARDWARE in setOf("ranchu", "goldfish")) content.postDelayed({ Thread.sleep(60_000) }, 4000); return@let }
             content.post {
                 rackDemoQuiet = true; telaioDemo = RackDemo.places(true)
                 if ('.' in how) {

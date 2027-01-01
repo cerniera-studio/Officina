@@ -33,9 +33,9 @@ real() {
   open_app; sleep 8; p=$(pid $PKG)
   adb shell run-as $PKG kill -SEGV "$p" || adb shell su 0 kill -SEGV "$p"
   gone $PKG "$p" 30 || bad "the native fault never closed it"; sleep 4
-  # A freeze: the main thread held for a minute, and a finger on the glass
-  adb shell am force-stop $PKG; open_app; sleep 8; p=$(pid $PKG)
-  adb shell am start -n $PKG/.MainActivity --es scatola hang >/dev/null; sleep 3
+  # A freeze: the main thread held for a minute, and a finger on the glass. Started afresh: a page already open is
+  # only brought forward, and never told
+  adb shell am force-stop $PKG; open_app --es scatola hang; sleep 7; p=$(pid $PKG)
   for _ in 1 2 3; do adb shell input tap 400 900 & sleep 1; done
   gone $PKG "$p" 55 || bad "the freeze never closed it"; sleep 4
   # A crash
@@ -66,7 +66,7 @@ if set(got) - {"FAULT", "FREEZE", "CRASH"}: bad.append(f"unexpected: {sorted(got
 print("::error::Scatola nera: " + "; ".join(bad).replace("\n", " ") if bad else f"::notice::Scatola nera: a native fault, a freeze and a crash each on record once, build {want}, with their traces")
 PY
   # Ordinary exits add nothing
-  adb shell am force-stop $PKG; open_app; sleep 9; [ "$(records | grep -c '^kind=')" = 3 ] || bad "an ordinary stop was recorded"
+  n=$(records | grep -c '^kind='); adb shell am force-stop $PKG; open_app; sleep 9; [ "$(records | grep -c '^kind=')" = "$n" ] || bad "an ordinary stop was recorded"
   # Nobody else may read them
   adb shell content query --uri content://$PKG.scatola/closings > stranger.txt 2>&1
   { grep -q "Shared only with Officina" stranger.txt && ! grep -q "said=" stranger.txt; } || bad "another app could read the box: $(head -c 200 stranger.txt)"
