@@ -36,7 +36,7 @@ class ScatolaTest {
     @Test fun theRackSaysWhatAndWhen() {
         assertEquals("Froze yesterday at 23:14: tap for why", Scatola.line(c(t(9, 23, 14)), now, leeds))
         assertEquals("Crashed today at 08:05: tap for why", Scatola.line(c(t(10, 8, 5), Kind.CRASH), now, leeds))
-        assertEquals("Closed on a native fault 4 Jan at 00:30: tap for why", Scatola.line(c(t(4, 0, 30), Kind.FAULT), now, leeds))
+        assertEquals("Native fault 4 Jan at 00:30: tap for why", Scatola.line(c(t(4, 0, 30), Kind.FAULT), now, leeds))
         assertEquals("Yesterday at 23:14, main screen upright", Scatola.where(c(t(9, 23, 14)), now, leeds))
     }
 

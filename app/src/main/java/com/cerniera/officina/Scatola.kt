@@ -45,7 +45,7 @@ object Scatola {
     }
 
     /** The rack's line. */
-    fun line(c: Closing, now: Long, zone: ZoneId = ZoneId.systemDefault()): String = "${did(c.kind)} ${time(c.at, now, zone)}: tap for why"
+    fun line(c: Closing, now: Long, zone: ZoneId = ZoneId.systemDefault()): String = (if (c.kind == ScatolaRules.Kind.FAULT) c.kind.title else did(c.kind)) + " ${time(c.at, now, zone)}: tap for why"
 
     /** Under the title on the bench: when, and how the phone was held. */
     fun where(c: Closing, now: Long, zone: ZoneId = ZoneId.systemDefault()): String =

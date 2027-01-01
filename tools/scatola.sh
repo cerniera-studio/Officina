@@ -122,7 +122,7 @@ shapes() {
   # The rack upright on the cover: the three stand first, in amber; an old one doesn't
   adb shell cmd uimode night no; adb shell settings put system user_rotation 0; adb shell wm size 823x1920; adb shell wm density 320; sleep 3
   demo preview; adb shell input swipe 400 1300 400 700 800; sleep 2; pic rack
-  see "the rack" "Crashed " "Froze " "Closed on a native fault "
+  see "the rack" "Crashed " "Froze " "Native fault "
   # Copied, put away, and brought back
   demo crash; tap_text "Copy for Claude"; sleep 1; pic copied
   demo crash; tap_text "Put away"; sleep 3; see "put away" "Scatola nera" "Show"; grep -qF "Put away" ui.xml && bad "it is still at the head of the bench"; pic away

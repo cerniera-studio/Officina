@@ -50,6 +50,7 @@ fun Context.scatolaBlock(app: String?, all: List<Closing>, have: Long?, fresh: B
     addView(text(ScatolaRules.why(c), 15f, Kit.INK, 450).apply {
         tag = "scatola-why"
         minHeight = px(48); gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, px(6), 0, px(6))
         maxLines = 2; ellipsize = TextUtils.TruncateAt.END
         // Two lines at rest; a tap lets the whole of it out
         setOnClickListener { maxLines = if (maxLines == 2) 12 else 2 }
