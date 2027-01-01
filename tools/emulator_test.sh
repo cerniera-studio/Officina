@@ -56,8 +56,12 @@ bash tools/avaria.sh || avariafail=1
 
 bash tools/giro.sh || girofail=1
 
+bash tools/scatola.sh shapes || scatolafail=1
+
 bash tools/shapes.sh
 
 adb logcat -d > app-log.txt
 if crashed; then echo "::error::Officina crashed"; exit 1; fi
-if [ -n "$rackfail$waitfail$girofail$avariafail$telaiofail$commessafail$keysfail" ]; then exit 1; fi
+# Last, as it makes Officina fall on purpose: nothing after it may read a crash as news
+bash tools/scatola.sh real || scatolafail=1
+if [ -n "$scatolafail$rackfail$waitfail$girofail$avariafail$telaiofail$commessafail$keysfail" ]; then exit 1; fi

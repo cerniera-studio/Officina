@@ -8,17 +8,17 @@ package com.cerniera.officina
 object Rack {
     /**
      * Nothing to say: its newest build is on main, that same build is on the phone, main's build hasn't
-     * failed and the Kit isn't held. Checks still to see don't count: Giro, beneath, already gathers those.
+     * failed, the Kit isn't held, and it hasn't closed when it shouldn't have ([closed], Scatola nera). Checks still to see don't count: Giro, beneath, already gathers those.
      */
-    fun quiet(newest: Long?, onBranch: Boolean, have: Long?, rosso: Boolean, kitHeld: Boolean): Boolean =
-        newest != null && have == newest && !onBranch && !rosso && !kitHeld
+    fun quiet(newest: Long?, onBranch: Boolean, have: Long?, rosso: Boolean, kitHeld: Boolean, closed: Boolean = false): Boolean =
+        newest != null && have == newest && !onBranch && !rosso && !kitHeld && !closed
 
     /** The newest of [builds] (newest first) that isn't one of Telaio's trials of a Kit update; null when they all are. */
     fun <T> newest(builds: List<T>, branch: (T) -> String?): T? = builds.firstOrNull { branch(it)?.startsWith(Telaio.PREFIX) != true }
 
-    /** Failed builds first, then the others with something to say, then the quiet ones; each keeps its order (newest first). */
-    fun <T> order(all: List<T>, rosso: (T) -> Boolean, quiet: (T) -> Boolean): List<T> =
-        all.sortedBy { if (rosso(it)) 0 else if (!quiet(it)) 1 else 2 }
+    /** Failed builds first, then apps that closed when they shouldn't have, then the others with something to say, then the quiet ones; each keeps its order (newest first). */
+    fun <T> order(all: List<T>, rosso: (T) -> Boolean, quiet: (T) -> Boolean, closed: (T) -> Boolean = { false }): List<T> =
+        all.sortedBy { if (rosso(it)) 0 else if (closed(it)) 1 else if (!quiet(it)) 2 else 3 }
 
     /** What is true of every app on a single line, said once above them instead of on each. */
     fun caption(quiet: Int, all: Int): String = when {
