@@ -31,6 +31,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 38** (for Collaudo; fix; noted 2027-01-01): Cornice's home screen walk sometimes stalls on the test emulator and turns main red for no real reason. Find the cause and cure it
 - **Job 39** (for Fold Taskbar; feature; noted 2027-01-01): Isola, an island, a trial. On the cover screen, where the bar never goes, a call, directions or music hang round the camera as one sheet of black glass with a wave of broken tile along its foot. The tile is the gauge: how much of the track is behind you, or how near the next turn is. Nothing live, and it isn't there
 - **Job 40** (for Nastro; fix; noted 2027-01-01): The gapless test sometimes turns main red for no real reason, when the test emulator drops sound just as one track runs into the next. It listens to the join again before it fails
+- **Job 41** (for Indagine; feature; noted 2027-01-01): Ramo, a branch. A company file shows the UK companies this company controls, as well as those that control it, from Companies House's free list of every person with significant control, matched on the phone. A group can then be walked down as well as up
 
 ## Closed
 
