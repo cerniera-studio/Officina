@@ -24,6 +24,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 31** (for Riserva; feature; noted 2027-01-01): Veglia, a vigil. When the phone loses far more charge than usual while folded, Riserva says so the next time you look. If you allow it, it also names the apps that kept running
 - **Job 32** (for Collaudo; feature; noted 2027-01-01): Singhiozzo, a hiccup. A walk times frames as well as checking layout, and flags any screen shape that stutters as it scrolls. A slow fold or turn into a shape is said on its own line. Each app times itself, through the Kit, for Collaudo alone
 - **Job 33** (for Schedario; feature; noted 2027-01-01): Home's wave stops repeating the folders above it. It shows when the phone filled up instead, a swell for each month at its true size, and a tap opens that month's files. Its pill frame goes, and the percentages move onto the folders
+- **Job 34** (for Riserva; tweak; noted 2027-01-01): Trips in plain words. Settings shows the next trip in order (when to leave, when it starts and ends, when you're home), with the drives and the charge at each step, and says whether that is enough
 
 ## Closed
 
