@@ -33,6 +33,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 49** (for Solco; fix; noted 2027-01-02): Real sand on Deserto, Orma and Sentiero. Sand with a grain and a noticeable texture, every grain lit, in place of build 152's flat surface. A finger presses a furrow that fills again, and the wallpaper opens on its picture, never on blank ground
 - **Job 50** (for Fold Taskbar; feature; noted 2027-01-02): No tab. A choice where the bar, once put away, leaves nothing on the screen at all: no sliver to see and no patch that takes the app's touches. It is called back by Android's accessibility shortcut or the Quick Settings tile
 - **Job 51** (for Fold Taskbar; tweak; noted 2027-01-02): Open beside the bar works with the bar upright at a side. In his recording Solco and Schedario, already open, kept the window they had at the foot, and the bar lay over them
+- **Job 52** (for Fold Taskbar; feature; noted 2027-01-02): Atrio, a home screen of our own, as a one-page trial. Your widgets with one large place, your icons, all apps in categories with hiding and search, and the bar you already use beneath it. Smart Launcher stays installed, and going back to it is one tap
 
 ## Closed
 
