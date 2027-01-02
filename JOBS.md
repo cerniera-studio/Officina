@@ -30,6 +30,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 43** (for Indagine; tweak; noted 2027-01-01): Screen space used well on every page with two columns, in all four shapes: no column left empty beside a long one, Insegna first
 - **Job 44** (for Indagine; feature; noted 2027-01-01): Light, dark or as the phone is set, chosen in Settings. Today it only follows the phone
 - **Job 45** (for Riserva; tweak; noted 2027-01-01): Enough charge means enough to last to the next usual charge, on both screens and with the screen off. It was the main-screen time between two charges, which came to 12 minutes
+- **Job 49** (for Solco; fix; noted 2027-01-02): Real sand on Deserto, Orma and Sentiero. Sand with a grain and a noticeable texture, every grain lit, in place of build 152's flat surface. A finger presses a furrow that fills again, and the wallpaper opens on its picture, never on blank ground
 
 ## Closed
 
