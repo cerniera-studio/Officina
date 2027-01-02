@@ -34,6 +34,8 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 50** (for Fold Taskbar; feature; noted 2027-01-02): No tab. A choice where the bar, once put away, leaves nothing on the screen at all: no sliver to see and no patch that takes the app's touches. It is called back by Android's accessibility shortcut or the Quick Settings tile
 - **Job 51** (for Fold Taskbar; tweak; noted 2027-01-02): Open beside the bar works with the bar upright at a side. In his recording Solco and Schedario, already open, kept the window they had at the foot, and the bar lay over them
 - **Job 52** (for Fold Taskbar; feature; noted 2027-01-02): Atrio, a home screen of our own, as a one-page trial. Your widgets with one large place, your icons, all apps in categories with hiding and search, and the bar you already use beneath it. Smart Launcher stays installed, and going back to it is one tap
+- **Job 53** (for Schedario; tweak; noted 2027-01-02): The folder surfaces are quieter: the same materials with calmer colour and detail, so they read as part of the Cerniera family. Nothing drastic
+- **Job 54** (for Schedario; tweak; noted 2027-01-02): The recycle bin stops looking like a real glass and sits closer to the mandate. The dust when it's emptied stays
 
 ## Closed
 
