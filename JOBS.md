@@ -25,7 +25,6 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 34** (for Riserva; tweak; noted 2027-01-01): Trips in plain words. Settings shows the next trip in order (when to leave, when it starts and ends, when you're home), with the drives and the charge at each step, and says whether that is enough
 - **Job 35** (for Indagine; feature; noted 2027-01-01): Insegna, a shop sign. Give a company file the client's website once and it is read as evidence the business is real: when the domain was registered, how long the site has been on the web, and whether its footer shows this company's number or another's
 - **Job 36** (for Schedario; feature; noted 2027-01-01): Make room moves into the side rail in place of Storage, and its page becomes only about freeing space, adapted from and improving on Samsung's Manage storage: a panel for each thing that could go, showing the files themselves and what each would give back
-- **Job 37** (for Schedario; tweak; noted 2027-01-01): The gold S at the top of the main screen's side rail goes
 - **Job 38** (for Collaudo; fix; noted 2027-01-01): Cornice's home screen walk sometimes stalls on the test emulator and turns main red for no real reason. Find the cause and cure it
 - **Job 39** (for Fold Taskbar; feature; noted 2027-01-01): Isola, an island, a trial. On the cover screen, where the bar never goes, a call, directions or music hang round the camera as one sheet of black glass with a wave of broken tile along its foot. The tile is the gauge: how much of the track is behind you, or how near the next turn is. Nothing live, and it isn't there
 - **Job 40** (for Nastro; fix; noted 2027-01-01): The gapless test sometimes turns main red for no real reason, when the test emulator drops sound just as one track runs into the next. It listens to the join again before it fails
@@ -42,6 +41,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 Newest first.
 
+- **Job 37** (for Schedario; tweak; noted 2027-01-01; seen 2027-01-02 in build 53): The gold S at the top of the main screen's side rail goes
 - **Job 29** (for Fold Taskbar; feature; noted 2026-12-31; seen 2027-01-02 in build 313): Open above the bar, a trial. Hold an app, choose it, and the app opens in a window that stops just short of the bar, so nothing sits under it. If Samsung's title strip or the resizing spoils it, it goes, and the bar keeps moving aside as it does today
 - **Job 28** (for Fold Motion; feature; noted 2026-12-31; seen 2027-01-02 in build 198): Ritorno, the return. The close finishes on a locked cover too: the light that drained into the hinge crosses the lock screen, through the access already given for Chiavistello. Diagnostics counts how often the cover locks on a fold
 - **Job 26** (for Schedario; feature; noted 2026-12-31; seen 2027-01-01 in build 43): Volume and brightness controls while viewing, watching or listening
