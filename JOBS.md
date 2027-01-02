@@ -31,7 +31,6 @@ Change this file on main directly, one job at a time, as Officina does: a change
 - **Job 43** (for Indagine; tweak; noted 2027-01-01): Screen space used well on every page with two columns, in all four shapes: no column left empty beside a long one, Insegna first
 - **Job 44** (for Indagine; feature; noted 2027-01-01): Light, dark or as the phone is set, chosen in Settings. Today it only follows the phone
 - **Job 45** (for Riserva; tweak; noted 2027-01-01): Enough charge means enough to last to the next usual charge, on both screens and with the screen off. It was the main-screen time between two charges, which came to 12 minutes
-- **Job 46** (for Solco; tweak; noted 2027-01-01): Deserto loses its grain: a smooth dune under a real sky, as in the seven Deserto pictures. The sun, moon and planets share that one sky, each where it really stands, and never land on the sand
 - **Job 47** (for Solco; tweak; noted 2027-01-01): Orma gains a sky: today's footprints walk away from you to a horizon, with the sun, moon and planets above it where they really stand
 - **Job 48** (for Solco; tweak; noted 2027-01-01): Sentiero gains a sky: the raked lines run to a horizon and meet beneath the sun or moon, with the planets where they really stand. Today's touches still press their hollows
 
@@ -39,6 +38,7 @@ Change this file on main directly, one job at a time, as Officina does: a change
 
 Newest first.
 
+- **Job 46** (for Solco; tweak; noted 2027-01-01; seen 2027-01-02 in build 152): Deserto loses its grain: a smooth dune under a real sky, as in the seven Deserto pictures. The sun, moon and planets share that one sky, each where it really stands, and never land on the sand
 - **Job 33** (for Schedario; feature; noted 2027-01-01; seen 2027-01-02 in build 53): Home's wave stops repeating the folders above it. It shows when the phone filled up instead, a swell for each month at its true size, and a tap opens that month's files. Its pill frame goes, and the percentages move onto the folders
 - **Job 36** (for Schedario; feature; noted 2027-01-01; seen 2027-01-02 in build 53): Make room moves into the side rail in place of Storage, and its page becomes only about freeing space, adapted from and improving on Samsung's Manage storage: a panel for each thing that could go, showing the files themselves and what each would give back
 - **Job 37** (for Schedario; tweak; noted 2027-01-01; seen 2027-01-02 in build 53): The gold S at the top of the main screen's side rail goes
