@@ -16,6 +16,7 @@ Write one idea per line under the heading, as `- **Name** (added YYYY-MM-DD): wh
 - **Interdetto** (added 2026-12-30; for Indagine): barred: checks directors and owners against Companies House's register of disqualified directors, mainly for a banned person who keeps control as owner while someone else sits on the board; unlike the sanctions and HMRC checks it sends names to Companies House, because there is no full file to download; the gap is based on the project notes only, as Indagine's private repo couldn't be read, so check the code first
 - **Pegno** (added 2027-01-01; for Indagine): a pledge: reads who holds security over a company from its registered charges, checks each holder against the company's directors and owners, runs them through the sanctions list and adds them to the network; comes later, as GitHub's billing block on the private repo still stops every Indagine build
 - **Mouse hover on the bar** (added 2027-01-01; for Fold Taskbar): the bar answers a mouse or trackpad, lighting the icon under the pointer and opening the hold menu on a right-click; there is no code for either today; it only matters with a mouse or trackpad attached, so look again if one is used with the Fold, or if Fold Taskbar is to be released publicly
+- **Scrivania** (added 2027-01-02; for Abaco): a desk: when the Fold stands half open on a table, the keys sit on the flat half and the sum and history stand on the upright half
 
 ## Left the basket
 
